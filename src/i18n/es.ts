@@ -128,6 +128,8 @@ export const es: Strings = {
   },
   quoteDurationLabels: {
     instant: 'Instantáneo',
+    flash: 'Parpadeo',
+    glance: 'Vistazo',
     quick: 'Rápido',
     short: 'Corto',
     medium: 'Medio',

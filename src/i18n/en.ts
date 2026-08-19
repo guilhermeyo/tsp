@@ -203,6 +203,8 @@ export const en = {
   } satisfies Record<TemperatureUnit, string>,
   quoteDurationLabels: {
     instant: 'Instant',
+    flash: 'Flash',
+    glance: 'Glance',
     quick: 'Quick',
     short: 'Short',
     medium: 'Medium',

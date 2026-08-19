@@ -1,4 +1,10 @@
-import { BUNDLED_QUOTES, switchLanguageItems } from '../quotes';
+import {
+  BUNDLED_QUOTES,
+  QUOTE_DURATIONS,
+  QUOTE_DURATION_MS,
+  isQuoteDuration,
+  switchLanguageItems,
+} from '../quotes';
 import { APP_LANGUAGES } from '../types';
 
 import type { AppLanguage, Quote } from '../types';
@@ -116,5 +122,37 @@ describe('BUNDLED_QUOTES', () => {
     for (const quote of BUNDLED_QUOTES.ja) {
       expect(quote.text.length).toBeLessThanOrEqual(12);
     }
+  });
+});
+
+describe('QUOTE_DURATIONS', () => {
+  // The guard reads off this list rather than repeating it, so these two are
+  // what stop a duration from being offered in the UI and then thrown away by
+  // the next load.
+  it('accepts every duration it offers', () => {
+    for (const duration of QUOTE_DURATIONS) {
+      expect(isQuoteDuration(duration)).toBe(true);
+    }
+  });
+
+  it('rejects anything else', () => {
+    expect(isQuoteDuration('eternal')).toBe(false);
+    expect(isQuoteDuration('')).toBe(false);
+    expect(isQuoteDuration(200)).toBe(false);
+    expect(isQuoteDuration(undefined)).toBe(false);
+  });
+
+  it('has a millisecond value for each one', () => {
+    for (const duration of QUOTE_DURATIONS) {
+      expect(typeof QUOTE_DURATION_MS[duration]).toBe('number');
+    }
+  });
+
+  // Swift never sees the names, only the resolved number, and the screen lists
+  // them in this order. A row that reads shorter than the one above it is a
+  // list nobody can scan.
+  it('is ordered shortest first', () => {
+    const ms = QUOTE_DURATIONS.map((duration) => QUOTE_DURATION_MS[duration]);
+    expect(ms).toEqual([...ms].sort((a, b) => a - b));
   });
 });

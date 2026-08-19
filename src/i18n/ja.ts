@@ -132,6 +132,8 @@ export const ja: Strings = {
   },
   quoteDurationLabels: {
     instant: '即時',
+    flash: 'まばたき',
+    glance: '一目',
     quick: '一瞬',
     short: '短い',
     medium: '中くらい',

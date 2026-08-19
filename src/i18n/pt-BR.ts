@@ -127,6 +127,8 @@ export const ptBR: Strings = {
   },
   quoteDurationLabels: {
     instant: 'Instantâneo',
+    flash: 'Piscada',
+    glance: 'Olhada',
     quick: 'Rápido',
     short: 'Curto',
     medium: 'Médio',

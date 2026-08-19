@@ -41,10 +41,20 @@ import LEGACY_CATALOG from './quotes-legacy.json';
  * The felt pause is longer than the number: iOS spends its own moment on the
  * app-to-app transition after this elapses.
  */
-export type QuoteDuration = 'instant' | 'quick' | 'short' | 'medium' | 'long';
+export type QuoteDuration =
+  | 'instant'
+  | 'flash'
+  | 'glance'
+  | 'quick'
+  | 'short'
+  | 'medium'
+  | 'long';
 
+/** Ascending, because this is also the order the Phrases screen lists them in. */
 export const QUOTE_DURATIONS: readonly QuoteDuration[] = [
   'instant',
+  'flash',
+  'glance',
   'quick',
   'short',
   'medium',
@@ -60,11 +70,18 @@ export const QUOTE_DURATIONS: readonly QuoteDuration[] = [
  * into exactly that window costs nothing and removes the only thing anyone
  * disliked about the relay.
  *
+ * `flash` and `glance` sit below the point where a phrase is readable and are
+ * not trying to be. They are for someone who wants the cover to do only its
+ * first job -- hiding the list through the handoff -- with a hint of the line
+ * rather than none of it.
+ *
  * The longer values remain for the other reading of the feature, where the
  * phrase is a deliberate beat of friction between the impulse and the app.
  */
 export const QUOTE_DURATION_MS: Record<QuoteDuration, number> = {
   instant: 0,
+  flash: 200,
+  glance: 400,
   quick: 800,
   short: 1500,
   medium: 2600,
@@ -74,14 +91,11 @@ export const QUOTE_DURATION_MS: Record<QuoteDuration, number> = {
 // The duration labels live in src/i18n/ now. Swift never reads them: it reads
 // `durationMs`, resolved from the table above at serialize time.
 
+// Read off the list rather than spelled out again: the chain of comparisons
+// this replaces was a second place to remember, and a value added without it
+// type-checks everywhere and then fails to survive a reload.
 export function isQuoteDuration(value: unknown): value is QuoteDuration {
-  return (
-    value === 'instant' ||
-    value === 'quick' ||
-    value === 'short' ||
-    value === 'medium' ||
-    value === 'long'
-  );
+  return QUOTE_DURATIONS.includes(value as QuoteDuration);
 }
 
 /**
