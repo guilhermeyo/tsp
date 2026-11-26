@@ -7,8 +7,8 @@
  * keep in sync.
  *
  * Schemes were verified during research. Photos and Calendar have no
- * documented scheme, so their entries use the undocumented ones every launcher
- * on the App Store uses. Settings has only a private one, App-Prefs://, which
+ * documented scheme, so their entries use the undocumented ones in common use
+ * by launchers. Settings has only a private one, App-Prefs://, which
  * is a guideline 2.5.1 rejection and is deliberately absent.
  *
  * The catalog is DATA, so its localization lives here rather than in `src/i18n`:

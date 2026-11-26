@@ -123,10 +123,11 @@ export default function HubScreen() {
       </View>
 
       {/*
-        The Open-Meteo line is not decoration. Their free tier is CC BY 4.0,
-        which requires attribution, and the widget itself has no room for it --
-        five columns of forecast fill a systemMedium completely. This is where
-        the app pays for the data.
+        The Open-Meteo line is not decoration. The DATA is CC BY 4.0, which
+        requires attribution, and the widget itself has no room for it -- five
+        columns of forecast fill a systemMedium completely. This is where the
+        app pays for the data. The free API is a separate question: its terms
+        are non-commercial only. See docs/app-store.md, "Review risks".
       */}
       <View style={styles.footer}>
         <Text style={[styles.footerText, { color: secondaryLabel }]}>

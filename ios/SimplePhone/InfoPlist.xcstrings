@@ -30,36 +30,6 @@
           }
         }
       }
-    },
-    "CFBundleName": {
-      "comment": "The bundle's short name. The brand, the same in every language.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TSP"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TSP"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TSP"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TSP"
-          }
-        }
-      }
     }
   },
   "version": "1.0"
