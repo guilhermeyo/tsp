@@ -253,27 +253,29 @@ enum QuoteCatalog {
     let holdSeconds: TimeInterval
   }
 
-  /// Every `urlString` in the stored config, in order, or none when nothing
-  /// usable is stored. What the relay checks a target against: see
-  /// `RelayAllowance`. Read fresh on every relay, because the list is the
-  /// user's to edit and the widget links whatever was saved last.
+  /// What the relay checks a target against: see `RelayAllowance`. Read fresh
+  /// on every relay, because the list is the user's to edit and the widget
+  /// links whatever was saved last. The parse itself is
+  /// `RelayRoute.configuredTargets(fromJSON:)`, where the native suite runs it.
   static func configuredTargets() -> [String] {
-    let apps = storedConfig()?["apps"] as? [Any] ?? []
-    return apps.compactMap { ($0 as? [String: Any])?["urlString"] as? String }
+    RelayRoute.configuredTargets(fromJSON: storedData())
   }
 
-  /// The stored config as a plain dictionary, whichever of the two shapes it
-  /// was written in (`Data` by the old Swift app, a String by this one), or nil
-  /// when there is nothing parseable.
+  /// The stored config's bytes, whichever of the two shapes it was written in
+  /// (`Data` by the old Swift app, a String by this one), or nil.
   ///
   /// `?? .standard` matches ConfigStore.swift and LauncherNativeModule.swift.
   /// On a build whose App Group entitlement did not sign, the app writes to
   /// .standard, and reading the same place is better than reading nothing.
-  private static func storedConfig() -> [String: Any]? {
+  private static func storedData() -> Data? {
     let defaults = UserDefaults(suiteName: appGroupId) ?? .standard
-    let data = defaults.data(forKey: configKey)
+    return defaults.data(forKey: configKey)
       ?? defaults.string(forKey: configKey)?.data(using: .utf8)
-    return data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+  }
+
+  /// The stored config as a plain dictionary, or nil when nothing parses.
+  private static func storedConfig() -> [String: Any]? {
+    storedData().flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
   }
 
   /// The stored language, for the one caller outside this file: AppDelegate's

@@ -37,6 +37,19 @@ enum RelayRoute {
     return raw
   }
 
+  /// Every `urlString` in a stored `launcher_config`, in order, or none when
+  /// nothing usable is there. A row without a string `urlString` is skipped,
+  /// not fatal: one bad row must not turn every other row into a refusal.
+  ///
+  /// The key is the data contract's (AGENTS.md); read the wrong one and every
+  /// row the user added is refused while the four bundled ones still open,
+  /// which is why this lives here, where the native suite runs it.
+  static func configuredTargets(fromJSON data: Data?) -> [String] {
+    let root = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+    let apps = root?["apps"] as? [Any] ?? []
+    return apps.compactMap { ($0 as? [String: Any])?["urlString"] as? String }
+  }
+
   /// What to open for `url`, or nil when it is not a relay this app honours:
   /// not one of ours, a target the widget could not have linked, or one iOS
   /// could not parse. `configured` is every stored `urlString`.

@@ -174,6 +174,44 @@ enum RelayGateTests {
           "DeepLink and RelayRoute name the same scheme and host")
   }
 
+  // MARK: - What the stored config allows
+
+  /// The bytes `JSON.stringify` writes, trimmed to what matters.
+  static let written = Data("""
+    {"apps":[{"id":"a1","name":"spotify","urlString":"spotify://"},\
+    {"id":"a2","name":"run","urlString":"shortcuts://run-shortcut?name=Open%20WhatsApp"}],\
+    "language":"pt-BR","theme":{"isDark":true}}
+    """.utf8)
+
+  static func testTheStoredRowsAreReadInOrder() {
+    check(RelayRoute.configuredTargets(fromJSON: written)
+            == ["spotify://", "shortcuts://run-shortcut?name=Open%20WhatsApp"],
+          "the stored rows are read by urlString, in order")
+    let row = "shortcuts://run-shortcut?name=Open%20WhatsApp"
+    check(RelayRoute.decide(link(row), configured: RelayRoute.configuredTargets(fromJSON: written))?.payload == row,
+          "a stored row opens, from the stored bytes to the decision")
+  }
+
+  /// The old Swift app wrote `JSONEncoder` output of the same shape as Data.
+  static func testTheOldSwiftAppsConfigIsReadToo() {
+    struct Legacy: Encodable { let apps: [LauncherApp] }
+    let data = try? JSONEncoder().encode(Legacy(apps: [LauncherApp(name: "waze", urlString: "waze://"),
+                                                       LauncherApp(name: "tg", urlString: "tg://")]))
+    check(RelayRoute.configuredTargets(fromJSON: data) == ["waze://", "tg://"],
+          "a config the old Swift app encoded is read the same way")
+  }
+
+  /// Malformed input costs the bad rows, never the good ones, and never throws.
+  static func testABadConfigCostsOnlyWhatIsBad() {
+    let mixed = Data(#"{"apps":[{"name":"x"},{"urlString":3},{"url":"no://"},"row",{"urlString":"ok://"}]}"#.utf8)
+    check(RelayRoute.configuredTargets(fromJSON: mixed) == ["ok://"],
+          "rows without a string urlString are skipped, the good one kept")
+    for bad in [Data("not json".utf8), Data(#"{"apps":"x"}"#.utf8), Data("[]".utf8), Data()] {
+      check(RelayRoute.configuredTargets(fromJSON: bad).isEmpty, "unusable bytes allow nothing extra")
+    }
+    check(RelayRoute.configuredTargets(fromJSON: nil).isEmpty, "nothing stored allows nothing extra")
+  }
+
   /// The duration ran out and nobody was touching the screen. The ordinary relay.
   static func testOpensWhenDurationRunsOut() {
     let gate = RelayGate()
@@ -1065,6 +1103,9 @@ enum RelayGateTests {
     testOnlyTheFirstPayloadCounts()
     testWhatIsNotARelayIsNotDecided()
     testTheTwoHalvesAgreeOnTheScheme()
+    testTheStoredRowsAreReadInOrder()
+    testTheOldSwiftAppsConfigIsReadToo()
+    testABadConfigCostsOnlyWhatIsBad()
 
     print("")
     if failures == 0 {
