@@ -407,12 +407,13 @@ export function saveConfig(config: LauncherConfig): void {
   } catch (error) {
     // Swift swallowed encode failures too (`try?`). A failed write means the
     // widget keeps its previous contents; the app's in-memory state is already
-    // updated, so the user sees their edit and the widget disagrees.
-    console.warn('[configStore] failed to persist launcher config', error);
+    // updated, so the user sees their edit and the widget disagrees. Logged in
+    // development only: a release build has nobody reading the console.
+    if (__DEV__) console.warn('[configStore] failed to persist launcher config', error);
   }
   try {
     LauncherNative.reloadWidget();
   } catch (error) {
-    console.warn('[configStore] failed to reload widget timelines', error);
+    if (__DEV__) console.warn('[configStore] failed to reload widget timelines', error);
   }
 }
