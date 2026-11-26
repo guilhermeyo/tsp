@@ -14,8 +14,8 @@ struct WeatherWidgetView: View {
     var body: some View {
         content
             .containerBackground(for: .widget) { theme.backgroundColor }
-            // A new HOST on the existing scheme. `Relay.target(from:)` in the
-            // app requires host == "open" and returns nil for anything else, so
+            // A new HOST on the existing scheme. `RelayRoute.payload(from:)` in
+            // the app requires host == "open" and returns nil for anything else, so
             // this URL falls straight through to Expo Router and lands on the
             // /weather screen instead of being treated as an app to launch.
             .widgetURL(DeepLink.weatherURL)

@@ -1,4 +1,5 @@
 import Cocoa
+import ImageIO
 
 // make-brand-assets.swift — renders every brand raster from ONE definition.
 //
@@ -80,18 +81,47 @@ private func write(_ rep: NSBitmapImageRep, to path: String) {
     catch { FileHandle.standardError.write("cannot write \(path): \(error)\n".data(using: .utf8)!); exit(1) }
 }
 
+/// The same pixels with NO alpha channel, for every raster that is an icon.
+///
+/// App Store Connect refuses an app icon that has an alpha channel at all
+/// (ITMS-90717), even one where every pixel is opaque, which is what `drawMark`
+/// makes when it paints a background. So the icon is redrawn into a context
+/// that has no alpha to keep, and written through ImageIO, which then writes a
+/// plain RGB PNG. `sips -g hasAlpha` on the output says `no`.
+private func writeOpaque(_ rep: NSBitmapImageRep, to path: String) {
+    func fail(_ message: String) -> Never {
+        FileHandle.standardError.write("\(message)\n".data(using: .utf8)!); exit(1)
+    }
+    guard let image = rep.cgImage,
+          let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: nil, width: image.width, height: image.height,
+                                  bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { fail("cannot flatten \(path)") }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    let url = URL(fileURLWithPath: path)
+    try? FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard let flat = context.makeImage(),
+          let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil)
+    else { fail("cannot encode \(path)") }
+    CGImageDestinationAddImage(destination, flat, nil)
+    guard CGImageDestinationFinalize(destination) else { fail("cannot write \(path)") }
+    print("  wrote \(path) (\(image.width)px, no alpha)")
+}
+
 // ---------------------------------------------------------------------------
 // Outputs
 // ---------------------------------------------------------------------------
 let root = FileManager.default.currentDirectoryPath
 
 // The app icon. iOS 18 asks for a single 1024 and masks it itself, so the
-// black plate is part of the image.
-write(drawMark(size: 1024, background: paper),
-      to: "\(root)/ios/SimplePhone/Images.xcassets/AppIcon.appiconset/tsp-icon-1024.png")
+// black plate is part of the image. Opaque: see `writeOpaque`.
+writeOpaque(drawMark(size: 1024, background: paper),
+            to: "\(root)/ios/SimplePhone/Images.xcassets/AppIcon.appiconset/tsp-icon-1024.png")
 
 // The Expo-side icon, kept in step so the two never disagree.
-write(drawMark(size: 1024, background: paper), to: "\(root)/assets/images/icon.png")
+writeOpaque(drawMark(size: 1024, background: paper), to: "\(root)/assets/images/icon.png")
 
 // The splash logo: TRANSPARENT, because the colorset paints behind it.
 for (suffix, px) in [("", 76), ("@2x", 152), ("@3x", 228)] {

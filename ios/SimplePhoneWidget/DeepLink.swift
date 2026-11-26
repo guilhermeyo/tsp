@@ -1,10 +1,15 @@
 import Foundation
 
-/// The relay contract shared by the widget and the host app.
+/// The widget's half of the relay contract: the link a row points at.
 ///
 /// A widget row links to `launchURL(for:)` — NEVER to the third-party scheme
 /// directly, because iOS always delivers a widget tap to the widget's OWN host
-/// app. The host parses the link in `onOpenURL` and opens the real target.
+/// app. The app's half is `RelayRoute` in `ios/SimplePhone/RelayRoute.swift`,
+/// which decodes the link and decides whether to open it.
+///
+/// Foundation only, like `LauncherApp.swift`: `scripts/test-relay-gate`
+/// compiles both to prove that what this encodes, the app decodes back to
+/// exactly the stored string.
 enum DeepLink {
     /// Deliberately NOT "simplephone": the original Swift app is still installed
     /// on the same device and claims that scheme. Two installed apps registering
@@ -28,9 +33,9 @@ enum DeepLink {
 
     /// `simplephonern://weather` — what the weather widget points at.
     ///
-    /// A new HOST on the same scheme, never a new scheme. `target(from:)` and
-    /// its twin in the app both require `host == "open"`, so this one is not a
-    /// relay: the app's handler returns false, the URL falls through to
+    /// A new HOST on the same scheme, never a new scheme. `RelayRoute` in the
+    /// app requires `host == "open"`, so this one is not a relay: the app's
+    /// handler returns false, the URL falls through to
     /// `RCTLinkingManager`, and Expo Router routes it to /weather. Adding a
     /// second scheme would instead mean a second entry in Info.plist and
     /// another chance to collide with the old Swift app.
@@ -45,23 +50,12 @@ enum DeepLink {
         // Not `queryItems`. That path encodes with `.urlQueryAllowed`, which
         // permits ? & and = to pass through literally, so a target that carries
         // its own query string (https://x.com/search?q=a&b=c) serialises into a
-        // query the parser can no longer split unambiguously and `target(from:)`
-        // hands back a truncated URL. Encoding every reserved character by hand
+        // query the parser can no longer split unambiguously and the app hands
+        // back a truncated URL. Encoding every reserved character by hand
         // leaves exactly one `=` and zero `&` in the string we produce.
         let encoded = app.urlString.addingPercentEncoding(withAllowedCharacters: unreserved) ?? ""
         components.percentEncodedQuery = "\(queryKey)=\(encoded)"
 
         return components.url!
-    }
-
-    /// The third-party URL to open, or nil if `url` isn't one of ours.
-    static func target(from url: URL) -> URL? {
-        guard url.scheme == scheme,
-              url.host == host,
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let raw = components.queryItems?.first(where: { $0.name == queryKey })?.value,
-              let target = URL(string: raw)
-        else { return nil }
-        return target
     }
 }

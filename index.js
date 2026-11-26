@@ -23,8 +23,8 @@
 // display network bodies, stored values and logs.
 //
 // It sees the JavaScript side. The relay that covers a widget tap with a
-// phrase runs in UIKit inside `application(_:open:options:)`, before React
-// Native has a bridge, so none of that traffic reaches these panels.
+// phrase runs in UIKit, from `SceneDelegate`, before React Native has a
+// bridge, so none of that traffic reaches these panels.
 if (process.env.EXPO_PUBLIC_LOUPE === '1') {
   // The release entry does not start on import, and the dev menu that shake
   // would fall back to does not exist in a release build. The draggable bubble
@@ -32,4 +32,7 @@ if (process.env.EXPO_PUBLIC_LOUPE === '1') {
   require('react-native-loupe/release').startLoupe({ shake: false });
 }
 
-import 'expo-router/entry';
+// `require`, not `import`. An import declaration is hoisted above every
+// statement in the module, so `import 'expo-router/entry'` started the app
+// BEFORE the block above had run, whatever order the lines were written in.
+require('expo-router/entry');

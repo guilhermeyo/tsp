@@ -1,11 +1,12 @@
 import Foundation
 
-/// Read-only defaults compiled into BOTH targets.
+/// Read-only defaults, compiled into the widget. The app seeds its own copy of
+/// this list from `src/domain/bundledDefaults.ts`.
 ///
-/// On a free Apple personal team the App Group entitlement can't be signed, so
-/// `UserDefaults(suiteName:)` is unavailable to the widget and it renders THESE
-/// (it can't see edits the user makes in the app). With a paid team + App Group
-/// enabled, this list is only the first-run seed.
+/// When this build is not entitled to the App Group (entitlement missing, stale
+/// profile), the widget cannot read the shared suite and renders THESE (it
+/// can't see edits the user makes in the app). With the entitlement signed,
+/// this list is only the first-run seed.
 ///
 /// ENGLISH ONLY, deliberately, while `src/domain/bundledDefaults.ts` carries all
 /// four languages. This list is reached exactly when the shared container can't
@@ -19,12 +20,14 @@ import Foundation
 /// `whatsapp-consumer://`, not `whatsapp://`: the plain scheme is claimed by
 /// both WhatsApp and WhatsApp Business, and iOS resolves that collision by
 /// picking one, which on the test device was Business.
+///
+/// No settings row: the private `App-Prefs://` is an App Store rejection, and
+/// `src/domain/__tests__/bundledDefaults.test.ts` keeps it out of this file.
 enum BundledDefaults {
     static let apps: [LauncherApp] = [
         LauncherApp(name: "messages", urlString: "ichat://"),
         LauncherApp(name: "whatsapp", urlString: "whatsapp-consumer://"),
         LauncherApp(name: "waze", urlString: "waze://"),
         LauncherApp(name: "music", urlString: "music://"),
-        LauncherApp(name: "settings", urlString: "App-Prefs://"),
     ]
 }

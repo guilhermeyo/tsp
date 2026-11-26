@@ -30,15 +30,19 @@ index.js                  the entry point. `main` in package.json points HERE, n
                           expo-router/entry, so the debug overlay can load first.
 app.json                  JS-side config only: scheme, name, build properties.
 ios/                      the Xcode project. TWO TARGETS. COMMITTED. SOURCE.
-  SimplePhone/            the app target. AppDelegate (the relay), QuoteScreen (when the
-                          cover exists), CoverChrome (what it looks like), QuoteCatalog
-                          (phrases and tallies), RelayGate and RelayReturn (the two
-                          pure rules, Foundation only, the only tested Swift here).
+  SimplePhone/            the app target. AppDelegate (the relay, React Native),
+                          SceneDelegate (the window, every URL and the two lifecycle
+                          moments the cover needs), QuoteScreen (when the cover
+                          exists), CoverChrome (what it looks like), QuoteCatalog
+                          (phrases and tallies), and RelayGate, RelayReturn and
+                          RelayRoute (the pure rules, Foundation only, the only
+                          tested Swift here, with the widget's DeepLink).
   SimplePhoneWidget/      Swift for the WidgetKit extension.
 modules/launcher-native/  Swift for the local Expo module.          COMMITTED. SOURCE.
 src/                      the React Native app. TypeScript, strict.
 scripts/                  the native test runner, and brand asset generation.
-docs/                     teaching notes. Part 4 is the relay cover.
+docs/                     teaching notes (part 4 is the relay cover), and app-store.md,
+                          the release.
 ```
 
 **`ios/` is source here, not output.** That is the opposite of a default Expo project.
@@ -121,12 +125,19 @@ There is no migration API.
 
 ## The data contract
 
-Byte-identical, non-negotiable. It is what the old Swift app wrote.
+Byte-identical, non-negotiable. The JSON is what the old Swift app wrote; the App Group is not, see
+below.
 
 ```
-App Group:        group.com.guilherme44.simple-phone
+App Group:        group.com.guilherme44.tsp
 UserDefaults key: launcher_config
+Signing team:     Unio Innovation Ltda, QLS3CMFZ92
+Bundle ids:       com.guilherme44.tsp, and com.guilherme44.tsp.widget for the widget
 ```
+
+The bundle ids were `com.guilherme44.simple-phone-rn` until the App Store build. Once a build is
+uploaded they are permanent; do not change them again. `src/store/__tests__/release.test.ts` pins
+them in every build configuration and in `app.json`.
 
 ```json
 {"apps":[{"id":"<uuid>","name":"...","urlString":"..."}],
@@ -152,6 +163,19 @@ plutil -p ios/SimplePhone/SimplePhone.entitlements
 plutil -p ios/SimplePhoneWidget/SimplePhoneWidget.entitlements
 ```
 
+It is also a Swift literal in `ConfigStore.swift`, `QuoteCatalog.swift` and
+`LauncherNativeModule.swift`. A drift there does not fail signing: the build runs and the widget
+stops seeing the app. `src/store/__tests__/appGroup.test.ts` checks all five copies, and counts the
+`launcher_config` and `quote_stats` literals too.
+
+The group was `group.com.guilherme44.simple-phone` until signing moved from the free personal team
+to the paid Unio team. App Group ids are globally unique and owned by the team that registered them,
+so Unio cannot have that one. It stays with the free-team builds and the old Swift app. No process
+signed by Unio can open it, so do not write code that tries to read it. iOS will not install the
+Unio build over the free-team one (the application-identifier prefix changed), and uninstalling the
+last app in a group deletes its container: export the data first. See the README, "Installing over
+the free-team build".
+
 ---
 
 ## The deep link scheme is `simplephonern`
@@ -159,20 +183,34 @@ plutil -p ios/SimplePhoneWidget/SimplePhoneWidget.entitlements
 Not `simplephone`. The old native Swift app owns that one and may still be installed on the same
 device. Two apps registering the same scheme means iOS picks a winner arbitrarily.
 
-Widget rows link to `simplephonern://open?u=<encoded target>`. The scheme string lives in FIVE
+Widget rows link to `simplephonern://open?u=<encoded target>`. The scheme string lives in FOUR
 places that must agree, and only one of them decides whether a tap opens anything:
 
 | Where | Role |
 | --- | --- |
-| `ios/SimplePhone/AppDelegate.swift`, `Relay.scheme` | **the running parser.** The relay handles the URL natively, before React Native |
+| `ios/SimplePhone/RelayRoute.swift`, `RelayRoute.scheme` | **the running parser.** `SceneDelegate.swift` hands every URL to `Relay.handle`, natively and before React Native, and `Relay.handle` only acts on `RelayRoute.decide` |
 | `ios/SimplePhone/Info.plist`, `CFBundleURLTypes` | what the app registers with iOS |
 | `ios/SimplePhoneWidget/DeepLink.swift` | what the widget rows link to |
 | `app.json`, `expo.scheme` | feeds Expo Router |
-| `src/domain/deepLink.ts` | the JS mirror |
 
-`parseTarget` and `DeepLink.target(from:)` currently have no callers: the relay moved into
-`AppDelegate` and both parsers stayed behind. The tested parser is therefore NOT the running parser
-— a divergence to close before trusting `deepLink.test.ts` as coverage of the relay.
+The tested parser IS the running parser. `./scripts/test-relay-gate` compiles `RelayRoute.swift`
+together with the widget's own `DeepLink.swift` and `LauncherApp.swift`, builds real widget links
+for rows chosen to break the encoding, and checks that `decide` opens each one as the stored string
+or not at all. That is why all three files, like `RelayGate.swift` and `RelayReturn.swift`, may
+import only Foundation. The old JS mirror (`src/domain/deepLink.ts`) and the widget's unused
+`DeepLink.target(from:)` had no callers and are gone.
+
+### The relay opens only what the widget could link
+
+Any web page or app can send `simplephonern://open?u=<anything>`. `RelayAllowance` in
+`ios/SimplePhone/RelayRoute.swift` honours `u` only when it is, as an exact string, one of the
+stored rows' `urlString` or one of the widget's bundled fallback rows, and never when it is this
+app's own scheme. Anything else is not a relay: it goes on to Expo Router, lands on
+`src/app/open.tsx`, and the app just opens.
+
+Do not loosen it to a prefix or a scheme match: a configured `spotify://` must not vouch for every
+Spotify deep link. Its copy of the fallback list is checked against `bundledDefaults.ts` by jest, and
+the rule itself by `./scripts/test-relay-gate`.
 
 A widget tap can never open a third-party app directly. Never put a third-party scheme in a widget
 `Link` or `widgetURL`. See the relay story in `README.md`.
@@ -223,6 +261,9 @@ They look like bugs. They are faithful ports of deliberate behavior:
 - `Timeline(policy: .never)` with no time-based refresh.
 - Two rendering paths in `WidgetViews.swift` (`Link` does not work in `systemSmall`).
 - Delete has no confirmation, on either of the two delete paths.
+- A widget row tapped in the seconds after it was edited or deleted, while the widget still draws
+  the old row, opens TSP rather than the old target. The relay checks the list as it is now; see
+  `RelayAllowance`. Do not loosen the comparison to fix it.
 - The Appearance screen has no Done button. Every edit commits live; swipe-down is the exit.
 - "Choose from catalog" prefills the form only. It never adds or saves anything.
 - Empty-state text uses the theme's font family but not the theme's size.
@@ -248,6 +289,17 @@ npx expo run:ios
 for a device, which is also what you want anyway: it embeds the JS bundle instead of tying the phone
 to a running Metro.
 
+```bash
+xcodebuild -workspace ios/SimplePhone.xcworkspace -scheme SimplePhone \
+  -configuration Release -destination 'platform=iOS,id=<udid>' \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  -derivedDataPath /tmp/tsp-dd build
+```
+
+The script phases run `node` from `NODE_BINARY`, which the gitignored `ios/.xcode.env.local`
+overrides. Point it at `/opt/homebrew/bin/node`, never at a `Cellar/` path: `brew upgrade` deletes
+that, and the build then fails in a Pods phase (`[RNDeps] Replace React Native Dependencies`).
+
 `react-native-loupe` is a dev dependency and an on-device debug overlay. It is off unless asked for,
 by mechanism rather than by reminder: the require sits inside a `process.env.EXPO_PUBLIC_LOUPE`
 branch that Metro folds away before it collects the dependency graph, so an ordinary build carries
@@ -264,17 +316,20 @@ of that traffic reaches its panels.
 
 `jest-expo`, in `src/**/__tests__/`. `npm test`, or `npm run test:watch`.
 
-Everything worth testing here is a pure function, and the suite covers the four
+Everything worth testing here is a pure function, and the suite covers the
 places where being wrong is SILENT rather than loud:
 
 | Under test | What it costs to get wrong |
 | --- | --- |
 | `configStore` decoder | every app the user added, with no error |
 | `switchLanguageItems` | every phrase the user wrote, with no undo |
-| `parseTarget` | a widget tap opening nothing, or the wrong thing |
 | `parseQuoteCounts` | a settings screen crashing on a stale blob |
+| App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero |
+| Release config (`release.test.ts`) | an upload refused, a review question, a widget version mismatch |
+| Swift twins of TS data (fallback rows, empty label) | a widget that disagrees with its preview |
 | `RelayGate` (native) | a pinned cover with no way out: a launcher that never launches |
 | `RelayReturn` (native) | a missed phrase that cannot be recovered, or one offered forever |
+| `RelayRoute` and `RelayAllowance` (native), widget link to target | an open redirect onto every other app, or a widget row that opens nothing or the wrong thing |
 
 Rules that keep it useful:
 
@@ -301,13 +356,15 @@ test globals do not resolve and `npx tsc --noEmit` fails on every suite.
 ```
 
 `jest-expo` cannot load Swift and the app target has no XCTest bundle, so this
-compiles the real `RelayGate.swift` and `RelayReturn.swift` against
+compiles the real `RelayGate.swift`, `RelayReturn.swift` and `RelayRoute.swift`,
+plus the widget's `DeepLink.swift` and `LauncherApp.swift`, against
 `scripts/relay-gate-tests.swift` and runs the cases. **`npm test` does not run
-it.** Run it by hand whenever you touch the relay, the cover or either rule.
+it.** Run it by hand whenever you touch the relay, the cover, the widget's
+links or any of the rules.
 
-**Both files may only ever import Foundation.** A single `import UIKit` in
-either deletes the native half's only executable test, and nothing will tell
-you. It is also why anything needing a window lives in `QuoteScreen` instead.
+**All five files may only ever import Foundation.** A single `import UIKit` in
+any of them deletes the native half's only executable test, and nothing will
+tell you. It is also why anything needing a window lives in `QuoteScreen` instead.
 
 Time is always an argument here, never a wait: `durationElapsed(_:)` and
 `consume(at:)` are called by hand, which is what keeps the cases deterministic.
@@ -315,18 +372,36 @@ Time is always an argument here, never a wait: `durationElapsed(_:)` and
 Full Xcode.app is required. Command Line Tools alone cannot build an iOS app.
 
 **The simulator cannot test tap-to-open.** Third-party schemes fail there with
-`LSApplicationWorkspaceErrorDomain` 115. Only `App-Prefs://`, `calshow://` and `photos-redirect://`
-resolve, so four of the five bundled defaults are dead. Tap-to-open is only truly testable on a real
-iPhone.
+`LSApplicationWorkspaceErrorDomain` 115. Only `calshow://` and `photos-redirect://` resolve (and the
+private `App-Prefs://`, which ships nowhere), so all four bundled defaults are dead. Tap-to-open is
+only truly testable on a real iPhone.
 
-Exercise the relay route without a widget:
+Exercise the relay route without a widget. The relay opens only a configured row (see "The relay
+opens only what the widget could link" above), so add Calendar from the catalog first:
 
 ```bash
-xcrun simctl openurl booted 'simplephonern://open?u=App-Prefs%3A%2F%2F'
+xcrun simctl openurl booted 'simplephonern://open?u=calshow%3A%2F%2F'
 ```
 
-Free personal team, so: 7-day provisioning expiry (the app stops launching roughly weekly, rebuild
-and reinstall), 10 App IDs total with app plus widget consuming two per cycle, 3 registered devices.
+Signed by the paid Unio Innovation team (`QLS3CMFZ92`), automatic signing. The free personal team
+limits (7-day provisioning expiry, 10 App IDs, 3 devices) no longer apply; a development profile now
+lasts a year.
+
+### Releasing
+
+`docs/app-store.md` is the release: the archive and export commands, `ios/ExportOptions.plist`, the
+metadata, the privacy answers and the steps only the account owner can take. Two rules:
+
+- **A version bump touches five places**: `MARKETING_VERSION` (or `CURRENT_PROJECT_VERSION`) in the
+  app's and the widget's Debug and Release configurations, and `version` in `app.json`. The
+  Info.plists read the build settings and must keep doing so. `release.test.ts` fails until all of
+  them agree.
+- **Never upload, submit or release without being asked.** Archiving and exporting locally is fine;
+  anything that reaches App Store Connect is the owner's call.
+
+A new permission-gated API (location, camera, contacts) needs its usage description, its privacy
+manifest entry and its App Privacy answer in `docs/app-store.md`, together. The release test fails
+on a usage description, on purpose, so that adding one is a decision rather than an accident.
 
 ---
 

@@ -107,7 +107,7 @@ export const ja: Strings = {
   notFoundLink: (app) => `${app}に戻る`,
 
   // ios/SimplePhoneWidget/WidgetViews.swift と一字一句同じ。
-  widgetLauncherEmpty: 'Simple Phoneでアプリを追加',
+  widgetLauncherEmpty: 'TSPでアプリを追加',
 
   fontLabels: {
     monospaced: '等幅',
@@ -132,6 +132,8 @@ export const ja: Strings = {
   },
   quoteDurationLabels: {
     instant: '即時',
+    flash: 'まばたき',
+    glance: '一目',
     quick: '一瞬',
     short: '短い',
     medium: '中くらい',

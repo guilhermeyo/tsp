@@ -1,46 +1,27 @@
 {
   "expo": {
-    "name": "Simple Phone",
-    "slug": "simple-phone-rn",
+    "name": "TSP",
+    "slug": "tsp",
+    "platforms": [
+      "ios"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "simplephonern",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.guilherme44.simple-phone-rn",
-      "appleTeamId": "2L3TMGME4A",
+      "bundleIdentifier": "com.guilherme44.tsp",
+      "appleTeamId": "QLS3CMFZ92",
       "supportsTablet": false,
       "entitlements": {
         "com.apple.security.application-groups": [
-          "group.com.guilherme44.simple-phone"
+          "group.com.guilherme44.tsp"
         ]
       }
     },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
-    },
     "plugins": [
       "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "backgroundColor": "#000000",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
-        }
-      ],
       [
         "expo-build-properties",
         {

@@ -2,18 +2,20 @@ import ExpoModulesCore
 import WidgetKit
 import UIKit
 
-// The two strings that make the whole thing work. They are duplicated in
-// ios/SimplePhoneWidget/ConfigStore.swift (which cannot import this module: a widget
-// extension is a separate binary and does not link the app's Expo modules) and
-// in the TypeScript store. If any of the three copies drifts by a single byte,
-// the app and the widget quietly stop seeing the same data.
-private let appGroupId = "group.com.guilherme44.simple-phone"
+// The two strings that make the whole thing work. Both are duplicated in
+// ios/SimplePhoneWidget/ConfigStore.swift (a separate binary that does not link
+// the app's Expo modules) and ios/SimplePhone/QuoteCatalog.swift (Foundation
+// only, by rule), and the group id must also match both .entitlements plists.
+// If any copy drifts by a single byte, the app and the widget quietly stop
+// seeing the same data. src/store/__tests__/appGroup.test.ts compares the ids.
+private let appGroupId = "group.com.guilherme44.tsp"
 private let configKey = "launcher_config"
 
-// The phrase counters. Written ONLY by ios/SimplePhone/QuoteScreen.swift, where
-// the other copy of this string lives, and only ever read here. Same duplication
-// hazard as the two above: nothing enforces agreement, and a drift shows up as
-// counters frozen at zero with no error anywhere.
+// The phrase counters. Written ONLY by ios/SimplePhone/QuoteCatalog.swift
+// (called from QuoteScreen), where the other copy of this string lives, and
+// only ever read here. Same duplication hazard as the two above, and a drift
+// shows up as counters frozen at zero with no error anywhere; appGroup.test.ts
+// counts both copies.
 private let quoteStatsKey = "quote_stats"
 
 /// The one UserDefaults suite the app and the widget share.
@@ -29,9 +31,9 @@ private let quoteStatsKey = "quote_stats"
 /// the app keeps working on its own defaults, but the widget is a different
 /// process reading a different sandbox, so it will render BundledDefaults
 /// forever and never reflect anything the user does in the app. That is a
-/// signing-tier symptom (free personal team, missing entitlement, stale
+/// signing-tier symptom (the entitlement missing from this build, or a stale
 /// provisioning profile), and no runtime check here can tell you which — the
-/// suite is nil either way. If the widget looks frozen on the default five
+/// suite is nil either way. If the widget looks frozen on the four default
 /// rows, suspect signing before suspecting this file.
 private func sharedDefaults() -> UserDefaults {
   UserDefaults(suiteName: appGroupId) ?? .standard
@@ -52,8 +54,9 @@ public class LauncherNativeModule: Module {
     Name("LauncherNative")
 
     // Constants are read once at module install time and exposed as plain
-    // properties on the JS object. Handy for asserting in JS that both sides
-    // agree on the contract without hardcoding the strings twice.
+    // properties on the JS object. Nothing in src/ reads them; jest.setup.ts
+    // mocks them, and src/store/__tests__/appGroup.test.ts keeps that mock's
+    // group id equal to the real one.
     Constants([
       "appGroupId": appGroupId,
       "configKey": configKey,
@@ -176,10 +179,10 @@ public class LauncherNativeModule: Module {
     /// The phone's top language preference, as a BCP-47 tag.
     ///
     /// `Locale.preferredLanguages` is the ordered list from Settings, not the
-    /// app's resolved locale, which is what we want: the app ships no
-    /// localizations, so `Locale.current` would report whatever the bundle
-    /// happens to fall back to, while this reports what the person actually
-    /// chose. The caller only looks at the language subtag, so the region
+    /// app's resolved locale, which is what we want: `Locale.current` reports
+    /// the closest of the four languages the bundle declares, so a phone in
+    /// French would read as English here, while this reports what the person
+    /// actually chose. The caller only looks at the language subtag, so the region
     /// suffix ('pt-BR' vs 'pt-PT') is passed through untouched.
     ///
     /// Read once, to seed `config.language`. After that the config owns the
@@ -191,7 +194,7 @@ public class LauncherNativeModule: Module {
 
     /// Whether this region measures in metric, which here means Celsius.
     ///
-    /// `measurementSystem` (iOS 16+, and the deployment target is 16.4) has
+    /// `measurementSystem` (iOS 16+, and the deployment target is 17.0) has
     /// three cases: `.metric`, `.us` and `.uk`. Comparing against `.us` rather
     /// than for `.metric` is deliberate — the UK is its own system but reports
     /// temperature in Celsius, so it belongs on the metric side of this

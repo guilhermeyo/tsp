@@ -25,20 +25,23 @@ export const unstable_settings = { anchor: 'index' };
 /**
  * THE RELAY NO LONGER LIVES IN JAVASCRIPT.
  *
- * It is handled in `ios/SimplePhone/AppDelegate.swift`, in Swift, before React
- * Native starts. A widget tap always launches this app -- iOS gives no way
- * around that -- so the only thing under our control is how long it is on
- * screen, and doing it here meant paying a full React Native cold start
- * (Hermes, the bundle, Expo Router mounting, an effect firing) before the
- * target app was even asked to open. The SwiftUI original had no such tax.
+ * It is handled in Swift, before React Native starts: `SceneDelegate.swift`
+ * hands every URL to `Relay` in `ios/SimplePhone/AppDelegate.swift`. A widget
+ * tap always launches this app -- iOS gives no way around that -- so the only
+ * thing under our control is how long it is on screen, and doing it here meant
+ * paying a full React Native cold start (Hermes, the bundle, Expo Router
+ * mounting, an effect firing) before the target app was even asked to open. The
+ * SwiftUI original had no such tax.
  *
- * Do not restore it here. `AppDelegate` returns true WITHOUT forwarding a relay
- * URL to `RCTLinkingManager`, so JavaScript never sees one while the app runs;
- * but on a COLD launch `Linking.getInitialURL()` still reports it, because
- * React Native reads the same launchOptions. An opener on this side would fire
- * a second time and the target app would open, close and open again.
+ * Do not restore it here. A relay URL is never forwarded to `RCTLinkingManager`
+ * or to expo-linking, so JavaScript never sees one while the app runs; but on a
+ * COLD launch `Linking.getInitialURL()` still reports it, because
+ * `SceneDelegate` puts the launch URL into React Native's launchOptions. An
+ * opener on this side would fire a second time and the target app would open,
+ * close and open again.
  *
- * `src/app/open.tsx` is no longer reachable through a widget tap either.
+ * `src/app/open.tsx` is reached only by a relay the native side refused, and
+ * opens nothing.
  */
 
 

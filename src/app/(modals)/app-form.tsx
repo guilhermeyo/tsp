@@ -102,12 +102,12 @@ export default function AppFormScreen() {
           headerLeft: () => (
             // Discards every local edit with no unsaved-changes prompt. Swipe-down
             // does the same, which is why interactive dismissal is left enabled.
-            <Pressable onPress={dismiss} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={dismiss} hitSlop={8}>
               <Text style={[styles.headerButton, { color: colors.tint }]}>{s.commonCancel}</Text>
             </Pressable>
           ),
           headerRight: () => (
-            <Pressable onPress={save} disabled={!canSave} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={save} disabled={!canSave} hitSlop={8}>
               <Text
                 style={[
                   styles.headerButton,
@@ -163,6 +163,7 @@ export default function AppFormScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.sectionBackground }]}>
           <Pressable
+            accessibilityRole="button"
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
             onPress={() => router.push('/(modals)/catalog')}
           >
@@ -178,6 +179,7 @@ export default function AppFormScreen() {
             the app you meant is an empirical question about THIS phone.
           */}
           <Pressable
+            accessibilityRole="button"
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
             disabled={urlString.trim().length === 0}
             onPress={() => {
@@ -209,6 +211,7 @@ export default function AppFormScreen() {
         {editingID !== null && (
           <View style={[styles.section, { backgroundColor: colors.sectionBackground }]}>
             <Pressable
+              accessibilityRole="button"
               style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
               onPress={() => {
                 // No confirmation, no action sheet, no undo. The second of two

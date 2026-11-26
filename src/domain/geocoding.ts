@@ -208,16 +208,18 @@ function toPlace(
 /** Null on any failure. A missing seed is a city the user types; it is not an error worth reporting. */
 export async function guessPlaceFromNetwork(): Promise<GeocodingPlace | null> {
   for (const lookup of IP_LOOKUPS) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
       const response = await fetch(lookup.url, { signal: controller.signal });
-      clearTimeout(timeout);
       if (!response.ok) continue;
       const place = lookup.parse(await response.json());
       if (place !== null) return place;
     } catch {
       // Next provider. Offline, blocked, rate limited: all the same here.
+    } finally {
+      // Also covers a body that never finishes arriving: the timeout aborts it.
+      clearTimeout(timeout);
     }
   }
   return null;

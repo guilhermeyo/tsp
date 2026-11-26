@@ -166,7 +166,7 @@ export const en = {
    * anything from here, so the two are kept identical by hand. Changing one
    * without the other makes the in-app preview disagree with the home screen.
    */
-  widgetLauncherEmpty: 'Add apps in Simple Phone',
+  widgetLauncherEmpty: 'Add apps in TSP',
 
   /**
    * The label tables. They used to live in `src/domain/types.ts` next to the
@@ -203,6 +203,8 @@ export const en = {
   } satisfies Record<TemperatureUnit, string>,
   quoteDurationLabels: {
     instant: 'Instant',
+    flash: 'Flash',
+    glance: 'Glance',
     quick: 'Quick',
     short: 'Short',
     medium: 'Medium',

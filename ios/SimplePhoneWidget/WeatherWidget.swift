@@ -10,6 +10,7 @@ struct WeatherWidget: Widget {
         StaticConfiguration(kind: "SimplePhoneWeather", provider: WeatherProvider()) { entry in
             WeatherWidgetView(entry: entry)
         }
+        // Both strings are keys into Localizable.xcstrings; change one there too.
         .configurationDisplayName("TSP - Weather")
         .description("Five days, in one line.")
         // Medium only. Five columns need about 365pt to breathe; a small family

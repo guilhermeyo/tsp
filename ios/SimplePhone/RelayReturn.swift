@@ -162,3 +162,53 @@ struct RelaySuspension {
 
   var isPending: Bool { at != nil }
 }
+
+/// Tells a second relay apart from the same widget tap delivered twice.
+///
+/// Under the scene lifecycle iOS 26 and later can call
+/// `scene(_:openURLContexts:)` twice for ONE tap, and reports say it happens
+/// with home screen widgets in particular (Apple forums thread 801287,
+/// FB20301454). Handling the repeat would restart the relay from the top: the
+/// phrase counted again, the countdown re-armed, and a hold the user had
+/// already started dropped mid-read.
+///
+/// A repeat is the same URL within `window` of the one accepted, and only that.
+/// Being mid-relay is NOT enough: a widget in the Today View can be tapped over
+/// the running app without it ever leaving, and tapping the row again over a
+/// pinned cover means "go now". A relay that somehow never ends must not lock
+/// its own row out either.
+///
+/// Measured from the ACCEPTED delivery. A folded repeat does not restart the
+/// window, so no stream of repeats can keep a row swallowed.
+///
+/// Foundation only, and time is an argument, like the two types above:
+/// `scripts/test-relay-gate` compiles this file.
+struct RelayDelivery {
+  /// Far longer than one foreground transition, which is where both calls of
+  /// the repeat land, and shorter than it takes to bring a widget back over a
+  /// running app and tap it.
+  static let window: TimeInterval = 1
+
+  private var accepted: (url: String, at: TimeInterval)?
+
+  /// True when `url` should start a relay, false when it is a repeat delivery
+  /// of the tap just accepted.
+  mutating func accept(_ url: String, at now: TimeInterval) -> Bool {
+    // A clock that ran backwards is not a repeat. Same rule as the return card.
+    if let accepted, accepted.url == url, now >= accepted.at, now - accepted.at < Self.window {
+      return false
+    }
+    accepted = (url, now)
+    return true
+  }
+
+  /// The app has left, so the next delivery of any URL is a new tap however
+  /// soon it comes.
+  ///
+  /// Not called when the open is REFUSED. The app stays put, and a refusal can
+  /// come back faster than the repeat of the same tap, which would then start a
+  /// second relay and stack a second failure alert over the first.
+  mutating func finished() {
+    accepted = nil
+  }
+}

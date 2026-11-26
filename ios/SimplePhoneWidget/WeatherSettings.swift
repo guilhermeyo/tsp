@@ -48,8 +48,8 @@ struct WeatherSettings: Codable, Equatable {
     /// acceptable.
     ///
     /// This plays exactly the role `BundledDefaults.apps` plays for the
-    /// launcher: on a free personal team the App Group entitlement may not be
-    /// signed, in which case this extension reads its own empty sandbox and can
+    /// launcher: if the App Group entitlement is missing from the build or the
+    /// profile is stale, this extension reads its own empty sandbox and can
     /// never see what the user configured. Rendering a real forecast for a real
     /// place is a better failure than rendering an empty box forever, and it is
     /// immediately obvious that it is not their city.

@@ -11,7 +11,9 @@ import Foundation
 /// `quote_stats` is the mirror image: written only here, read by the module
 /// that feeds the Phrases screen.
 enum QuoteCatalog {
-  private static let appGroupId = "group.com.guilherme44.simple-phone"
+  /// A literal and not `AppGroup.id`, which lives in the widget target. Kept
+  /// equal to it by src/store/__tests__/appGroup.test.ts.
+  private static let appGroupId = "group.com.guilherme44.tsp"
   private static let configKey = "launcher_config"
 
   /// A SECOND key in the same suite, and this file is its only writer.
@@ -251,6 +253,31 @@ enum QuoteCatalog {
     let holdSeconds: TimeInterval
   }
 
+  /// What the relay checks a target against: see `RelayAllowance`. Read fresh
+  /// on every relay, because the list is the user's to edit and the widget
+  /// links whatever was saved last. The parse itself is
+  /// `RelayRoute.configuredTargets(fromJSON:)`, where the native suite runs it.
+  static func configuredTargets() -> [String] {
+    RelayRoute.configuredTargets(fromJSON: storedData())
+  }
+
+  /// The stored config's bytes, whichever of the two shapes it was written in
+  /// (`Data` by the old Swift app, a String by this one), or nil.
+  ///
+  /// `?? .standard` matches ConfigStore.swift and LauncherNativeModule.swift.
+  /// On a build whose App Group entitlement did not sign, the app writes to
+  /// .standard, and reading the same place is better than reading nothing.
+  private static func storedData() -> Data? {
+    let defaults = UserDefaults(suiteName: appGroupId) ?? .standard
+    return defaults.data(forKey: configKey)
+      ?? defaults.string(forKey: configKey)?.data(using: .utf8)
+  }
+
+  /// The stored config as a plain dictionary, or nil when nothing parses.
+  private static func storedConfig() -> [String: Any]? {
+    storedData().flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+  }
+
   /// The stored language, for the one caller outside this file: AppDelegate's
   /// failure alert. Re-reads the config rather than caching it, which is free on
   /// a path that has already given up on opening anything.
@@ -268,13 +295,7 @@ enum QuoteCatalog {
   /// missing, and the caller turned that nil into "open with nothing on
   /// screen".
   static func loadConfig() -> Config {
-    // `?? .standard` matches ConfigStore.swift and LauncherNativeModule.swift.
-    // On a build whose App Group entitlement did not sign, the app writes to
-    // .standard, and reading the same place is better than reading nothing.
-    let defaults = UserDefaults(suiteName: appGroupId) ?? .standard
-    let data = defaults.data(forKey: configKey)
-      ?? defaults.string(forKey: configKey)?.data(using: .utf8)
-    let root = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+    let root = storedConfig()
     let quotes = root?["quotes"] as? [String: Any]
     let theme = root?["theme"] as? [String: Any]
 

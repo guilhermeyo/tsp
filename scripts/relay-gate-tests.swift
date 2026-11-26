@@ -1,4 +1,5 @@
-// Tests for RelayGate, the rule that decides when the relay hands off.
+// Tests for RelayGate, the rule that decides when the relay hands off, and
+// for the smaller rules beside it in RelayReturn.swift.
 //
 // The native half of this repo has no XCTest target, and adding one means
 // surgery on a committed pbxproj for a type with no UIKit in it. So this runs
@@ -23,6 +24,192 @@ enum RelayGateTests {
       print("  FAIL  \(what)")
       failures += 1
     }
+  }
+
+  // MARK: - Which targets a relay may open
+
+  static let own = RelayRoute.scheme
+
+  /// The ordinary tap: a row the user configured.
+  static func testAConfiguredRowOpens() {
+    check(RelayAllowance.permits("spotify://", configured: ["spotify://"], ownScheme: own),
+          "a configured row is opened")
+  }
+
+  /// A fresh install the widget renders from its own fallback list.
+  static func testABundledRowOpensWithNoConfig() {
+    check(RelayAllowance.permits("waze://", configured: [], ownScheme: own),
+          "a bundled fallback row is opened with nothing stored")
+  }
+
+  /// The open redirect this closes: a link from anywhere naming any app.
+  static func testAnythingElseIsRefused() {
+    check(!RelayAllowance.permits("shortcuts://run-shortcut?name=x", configured: ["spotify://"],
+                                  ownScheme: own),
+          "a target nobody configured is refused")
+    check(!RelayAllowance.permits("https://example.com", configured: [], ownScheme: own),
+          "a web link nobody configured is refused")
+  }
+
+  /// Exact, not a prefix: a configured app does not vouch for its deep links.
+  static func testTheComparisonIsExact() {
+    check(!RelayAllowance.permits("spotify://track/1", configured: ["spotify://"], ownScheme: own),
+          "a deeper path under a configured scheme is refused")
+    check(!RelayAllowance.permits("Spotify://", configured: ["spotify://"], ownScheme: own),
+          "a differently cased payload is a different string")
+  }
+
+  /// What the widget encodes is the stored string, escapes and all.
+  static func testAnEscapedRowIsComparedAsStored() {
+    let row = "shortcuts://run-shortcut?name=Open%20WhatsApp"
+    check(RelayAllowance.permits(row, configured: [row], ownScheme: own),
+          "a stored row with its own escapes opens")
+  }
+
+  /// A row pointing back at this app would open it while it is already open.
+  static func testThisAppsOwnSchemeIsRefused() {
+    let row = "simplephonern://weather"
+    check(!RelayAllowance.permits(row, configured: [row], ownScheme: own),
+          "this app's own scheme is refused even when configured")
+    check(!RelayAllowance.permits("SimplePhoneRN://open?u=x", configured: ["SimplePhoneRN://open?u=x"],
+                                  ownScheme: own),
+          "and in any case")
+  }
+
+  // MARK: - From a widget link to what opens
+
+  /// Stored rows chosen to break an encode and decode that are not exact
+  /// inverses: reserved characters, escapes already in the string, a literal
+  /// plus, an opaque URL, non-ASCII hosts and paths, a combining accent,
+  /// surrounding spaces, broken escapes, a NUL and an emoji.
+  static let hostile = [
+    "whatsapp-consumer://",
+    "https://x.com/search?q=a&b=c=d#frag",
+    "shortcuts://run-shortcut?name=Open%20WhatsApp",
+    "a+b://c?x=1+2",
+    "tel://+5511999999999",
+    "spotify:track:1",
+    "https://例え.jp/パス/é",
+    "e\u{301}xample://",
+    " spaced://x ",
+    "%",
+    "%zz",
+    "a\u{0}b://",
+    "\u{1F642}://",
+  ]
+
+  /// The link a row of this text produces, built by the widget's own code.
+  static func link(_ urlString: String) -> URL {
+    DeepLink.launchURL(for: LauncherApp(name: "row", urlString: urlString))
+  }
+
+  /// Scalar for scalar, stricter than `==`, which treats canonically
+  /// equivalent strings as equal.
+  static func same(_ lhs: String?, _ rhs: String) -> Bool {
+    guard let lhs else { return false }
+    return Array(lhs.unicodeScalars) == Array(rhs.unicodeScalars)
+  }
+
+  /// The property the exact-string allowance stands on.
+  static func testEveryRowRoundTripsToItsStoredString() {
+    for row in hostile {
+      check(same(RelayRoute.payload(from: link(row)), row),
+            "the widget's link for \(row.debugDescription) decodes back to it exactly")
+    }
+  }
+
+  /// A configured row is opened as itself, or not at all; never as something else.
+  static func testAConfiguredRowOpensAsItselfOrNotAtAll() {
+    for row in hostile {
+      let decision = RelayRoute.decide(link(row), configured: [row])
+      check(decision == nil || same(decision?.payload, row),
+            "\(row.debugDescription) opens as stored or is refused")
+    }
+    for row in ["https://x.com/search?q=a&b=c=d#frag", "shortcuts://run-shortcut?name=Open%20WhatsApp",
+                "tel://+5511999999999", "spotify:track:1", "whatsapp-consumer://"] {
+      check(RelayRoute.decide(link(row), configured: [row]) != nil,
+            "an ordinary row \(row.debugDescription) opens")
+    }
+  }
+
+  /// The same links, with nothing configured, are refused unless bundled.
+  static func testAnUnconfiguredRowIsRefusedEndToEnd() {
+    for row in hostile where !RelayAllowance.bundled.contains(row) {
+      check(RelayRoute.decide(link(row), configured: []) == nil,
+            "\(row.debugDescription) is refused when nobody configured it")
+    }
+    check(RelayRoute.decide(link("ichat://"), configured: [])?.payload == "ichat://",
+          "a bundled row still opens with nothing stored")
+    check(RelayRoute.decide(link("spotify://"), configured: ["deezer://"]) == nil,
+          "a row is not vouched for by a different one")
+  }
+
+  /// Two payloads: the first decides, and it must be allowed on its own.
+  static func testOnlyTheFirstPayloadCounts() {
+    let first = URL(string: "simplephonern://open?u=ichat%3A%2F%2F&u=evil%3A%2F%2F")!
+    check(RelayRoute.decide(first, configured: [])?.payload == "ichat://",
+          "an allowed first payload opens itself, not the second")
+    let second = URL(string: "simplephonern://open?u=evil%3A%2F%2F&u=ichat%3A%2F%2F")!
+    check(RelayRoute.decide(second, configured: []) == nil,
+          "a refused first payload is not rescued by an allowed second")
+  }
+
+  /// Not a relay at all: another host, another scheme, no payload.
+  static func testWhatIsNotARelayIsNotDecided() {
+    check(RelayRoute.decide(DeepLink.weatherURL, configured: []) == nil,
+          "the weather widget's link is not a relay")
+    check(RelayRoute.decide(URL(string: "simplephonern://weather?u=ichat%3A%2F%2F")!, configured: []) == nil,
+          "another host with a permitted payload is not a relay")
+    check(RelayRoute.decide(URL(string: "other://open?u=ichat%3A%2F%2F")!, configured: []) == nil,
+          "another scheme is not a relay")
+    check(RelayRoute.decide(URL(string: "simplephonern://open")!, configured: []) == nil,
+          "a relay with no payload opens nothing")
+    check(RelayRoute.decide(link("simplephonern://weather"), configured: ["simplephonern://weather"]) == nil,
+          "a row pointing back at this app is refused end to end")
+  }
+
+  /// The widget links the scheme the app parses.
+  static func testTheTwoHalvesAgreeOnTheScheme() {
+    check(DeepLink.scheme == RelayRoute.scheme && DeepLink.host == RelayRoute.host,
+          "DeepLink and RelayRoute name the same scheme and host")
+  }
+
+  // MARK: - What the stored config allows
+
+  /// The bytes `JSON.stringify` writes, trimmed to what matters.
+  static let written = Data("""
+    {"apps":[{"id":"a1","name":"spotify","urlString":"spotify://"},\
+    {"id":"a2","name":"run","urlString":"shortcuts://run-shortcut?name=Open%20WhatsApp"}],\
+    "language":"pt-BR","theme":{"isDark":true}}
+    """.utf8)
+
+  static func testTheStoredRowsAreReadInOrder() {
+    check(RelayRoute.configuredTargets(fromJSON: written)
+            == ["spotify://", "shortcuts://run-shortcut?name=Open%20WhatsApp"],
+          "the stored rows are read by urlString, in order")
+    let row = "shortcuts://run-shortcut?name=Open%20WhatsApp"
+    check(RelayRoute.decide(link(row), configured: RelayRoute.configuredTargets(fromJSON: written))?.payload == row,
+          "a stored row opens, from the stored bytes to the decision")
+  }
+
+  /// The old Swift app wrote `JSONEncoder` output of the same shape as Data.
+  static func testTheOldSwiftAppsConfigIsReadToo() {
+    struct Legacy: Encodable { let apps: [LauncherApp] }
+    let data = try? JSONEncoder().encode(Legacy(apps: [LauncherApp(name: "waze", urlString: "waze://"),
+                                                       LauncherApp(name: "tg", urlString: "tg://")]))
+    check(RelayRoute.configuredTargets(fromJSON: data) == ["waze://", "tg://"],
+          "a config the old Swift app encoded is read the same way")
+  }
+
+  /// Malformed input costs the bad rows, never the good ones, and never throws.
+  static func testABadConfigCostsOnlyWhatIsBad() {
+    let mixed = Data(#"{"apps":[{"name":"x"},{"urlString":3},{"url":"no://"},"row",{"urlString":"ok://"}]}"#.utf8)
+    check(RelayRoute.configuredTargets(fromJSON: mixed) == ["ok://"],
+          "rows without a string urlString are skipped, the good one kept")
+    for bad in [Data("not json".utf8), Data(#"{"apps":"x"}"#.utf8), Data("[]".utf8), Data()] {
+      check(RelayRoute.configuredTargets(fromJSON: bad).isEmpty, "unusable bytes allow nothing extra")
+    }
+    check(RelayRoute.configuredTargets(fromJSON: nil).isEmpty, "nothing stored allows nothing extra")
   }
 
   /// The duration ran out and nobody was touching the screen. The ordinary relay.
@@ -618,6 +805,87 @@ enum RelayGateTests {
     check(suspension.resume(at: 100) == nil, "a suspension in the future is not resumed")
   }
 
+  // MARK: - RelayDelivery
+
+  static let tap = "simplephonern://open?u=whatsapp%3A%2F%2F"
+
+  /// The ordinary relay: one tap, one delivery, one relay.
+  static func testTheFirstDeliveryStartsARelay() {
+    var delivery = RelayDelivery()
+    check(delivery.accept(tap, at: 0), "the first delivery of a tap starts a relay")
+  }
+
+  /// The scene lifecycle's double call. Handling it would count the phrase
+  /// twice and restart a countdown the user may already be holding.
+  static func testTheSameTapDeliveredTwiceIsOneRelay() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    check(!delivery.accept(tap, at: 0.05), "the same URL 50ms later is the repeat")
+    check(!delivery.accept(tap, at: 0.1), "and so is a third")
+  }
+
+  /// Nothing real may be swallowed: a different URL is a different request.
+  static func testADifferentURLIsNeverTheRepeat() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    check(delivery.accept("simplephonern://open?u=waze%3A%2F%2F", at: 0.05),
+          "a different URL mid-relay still starts its own")
+  }
+
+  /// The same row from the Today View, over a pinned cover that is still in
+  /// flight. Nothing ended the relay, and it is still a new tap: "go now".
+  static func testTheSameRowLaterMidRelayIsANewTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    check(delivery.accept(tap, at: 2), "the same URL 2s later, mid-relay, starts a new one")
+  }
+
+  /// A new tap of the same row brings its own repeat, and that one is folded
+  /// against the NEW tap, not the first.
+  static func testASecondTapsRepeatIsFoldedToo() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    _ = delivery.accept(tap, at: 2)
+    check(!delivery.accept(tap, at: 2.05), "the repeat of a later tap of the same row is folded")
+  }
+
+  /// Folded repeats must not keep the window open, or a stream of them could
+  /// swallow the row for as long as it lasted.
+  static func testTheWindowRunsFromTheAcceptedTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    _ = delivery.accept(tap, at: 0.6)
+    check(delivery.accept(tap, at: 1.2), "a repeat at 0.6s does not stretch the window past 1s")
+  }
+
+  /// The edge belongs to the new tap.
+  static func testExactlyOneWindowLaterIsANewTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    check(delivery.accept(tap, at: RelayDelivery.window), "a delivery exactly one window later is new")
+  }
+
+  /// Leaving ends the relay, so the same row right after is a new tap.
+  static func testTheSameRowRightAfterLeavingIsANewTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    delivery.finished()
+    check(delivery.accept(tap, at: 0.05), "the same URL right after finished() starts a new one")
+  }
+
+  /// A clock that ran backwards must not make a real tap look like a repeat.
+  static func testABackwardsClockIsNotARepeat() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 10)
+    check(delivery.accept(tap, at: 9.95), "a delivery stamped before the accepted one is new")
+  }
+
+  static func testFinishingWithNothingAcceptedIsHarmless() {
+    var delivery = RelayDelivery()
+    delivery.finished()
+    check(delivery.accept(tap, at: 0), "finishing first changes nothing")
+  }
+
   // MARK: - What a finger on the cover is asking for
 
   /// A thumb that has not gone anywhere is asking for nothing. It still pauses,
@@ -798,6 +1066,17 @@ enum RelayGateTests {
     testClearDropsTheOffer()
     testACountdownFromTheFutureIsRefused()
 
+    testTheFirstDeliveryStartsARelay()
+    testTheSameTapDeliveredTwiceIsOneRelay()
+    testADifferentURLIsNeverTheRepeat()
+    testTheSameRowLaterMidRelayIsANewTap()
+    testASecondTapsRepeatIsFoldedToo()
+    testTheWindowRunsFromTheAcceptedTap()
+    testExactlyOneWindowLaterIsANewTap()
+    testTheSameRowRightAfterLeavingIsANewTap()
+    testABackwardsClockIsNotARepeat()
+    testFinishingWithNothingAcceptedIsHarmless()
+
     testAStillFingerPromisesNothing()
     testTremorIsNotAGesture()
     testDraggingDownClosesThePinInProportion()
@@ -811,6 +1090,22 @@ enum RelayGateTests {
     testTheExitDragNeverPins()
     testAReadingBeforeAnyOriginIsNothing()
     testEndingForgetsEverything()
+
+    testAConfiguredRowOpens()
+    testABundledRowOpensWithNoConfig()
+    testAnythingElseIsRefused()
+    testTheComparisonIsExact()
+    testAnEscapedRowIsComparedAsStored()
+    testThisAppsOwnSchemeIsRefused()
+    testEveryRowRoundTripsToItsStoredString()
+    testAConfiguredRowOpensAsItselfOrNotAtAll()
+    testAnUnconfiguredRowIsRefusedEndToEnd()
+    testOnlyTheFirstPayloadCounts()
+    testWhatIsNotARelayIsNotDecided()
+    testTheTwoHalvesAgreeOnTheScheme()
+    testTheStoredRowsAreReadInOrder()
+    testTheOldSwiftAppsConfigIsReadToo()
+    testABadConfigCostsOnlyWhatIsBad()
 
     print("")
     if failures == 0 {

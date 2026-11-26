@@ -2,15 +2,19 @@ import Foundation
 import WidgetKit
 
 enum AppGroup {
-    static let id = "group.com.guilherme44.simple-phone"
+    /// Must equal both .entitlements plists and the copies in QuoteCatalog.swift
+    /// and LauncherNativeModule.swift. src/store/__tests__/appGroup.test.ts
+    /// checks all five, because a drift still builds, signs and runs.
+    static let id = "group.com.guilherme44.tsp"
 }
 
 /// Single source of truth for the launcher config.
 ///
-/// Writes to the App Group suite when it's available (paid team + entitlement),
-/// otherwise falls back to standard `UserDefaults` so the app still works on a
-/// free personal team. On a free team the widget lives in a separate sandbox and
-/// can't read the app's standard defaults — it shows `BundledDefaults` instead.
+/// Writes to the App Group suite when this build is entitled to it, otherwise
+/// falls back to standard `UserDefaults` so the app still works when the
+/// entitlement is missing from this build or the profile is stale. In that
+/// case the widget reads its own sandbox and can't see the app's standard
+/// defaults — it shows `BundledDefaults` instead.
 enum ConfigStore {
     private static let key = "launcher_config"
 

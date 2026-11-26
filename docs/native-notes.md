@@ -232,7 +232,7 @@ public class LauncherNativeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LauncherNative")
 
-    Constants(["appGroupId": "group.com.guilherme44.simple-phone"])
+    Constants(["appGroupId": "group.com.guilherme44.tsp"])
 
     Function("readConfigJSON") { () -> String? in ... }
   }
@@ -360,10 +360,10 @@ that multiple binaries signed by the same team can both open, provided each one 
 `com.apple.security.application-groups` entitlement naming that group.
 
 ```swift
-let defaults = UserDefaults(suiteName: "group.com.guilherme44.simple-phone") ?? .standard
+let defaults = UserDefaults(suiteName: "group.com.guilherme44.tsp") ?? .standard
 ```
 
-Two things about that line are worth internalizing:
+Four things about that line are worth internalizing:
 
 **The initializer returns an optional, and `nil` is not an error you can inspect.** It fails when the
 suite name is malformed, or the process is not entitled to that group. You get `nil`. No `Error`, no
@@ -375,6 +375,20 @@ signature by the provisioning profile. You cannot check for it, request it, or r
 If the build was signed without it, the running binary simply cannot see the container, forever.
 This is the shape of most iOS capability failures: things degrade to silence rather than erroring,
 because the entitlement is verified before your code ever runs.
+
+**The id belongs to a team.** App Group ids are globally unique, and whoever registers one owns it.
+Moving this project from a free personal team to the paid Unio team meant a new group,
+`group.com.guilherme44.tsp`: Apple will not issue `group.com.guilherme44.simple-phone` to a second
+team, and a process signed by one team cannot open another team's container. Changing team is
+changing container, and the data does not follow on its own.
+
+**The string is written five times, and that is the cheaper option.** Both entitlements, plus a
+literal in `ConfigStore.swift`, `QuoteCatalog.swift` and `LauncherNativeModule.swift`. One shared
+constant was considered and rejected: the widget is a separate binary, the module is a pod that
+cannot see the app target, and `QuoteCatalog` may import only Foundation. The most that could be
+shared is the widget's `AppGroup` compiled into the app target too, which costs a cross-target file
+reference in `project.pbxproj` and still leaves the module's copy. A drift between the literals
+builds, signs and runs, so `src/store/__tests__/appGroup.test.ts` reads all five and compares them.
 
 Also worth knowing: `UserDefaults` is not a database. It is a plist that gets loaded into memory
 whole and written back whole, and it is intended for small values. One JSON config of a few
@@ -474,8 +488,88 @@ cover carries a phrase, and the app forwards you on. Everything below is what
 that round trip actually costs on a device, and none of it is visible in a
 simulator, which refuses third-party schemes.
 
-Read `RelayGate.swift` and `RelayReturn.swift` alongside this. They hold the
-rules; this holds the reasons.
+Read `RelayGate.swift`, `RelayReturn.swift` and `RelayRoute.swift` alongside
+this. They hold the rules; this holds the reasons.
+
+## The scene lifecycle
+
+**An app built with the iOS 27 SDK that has not adopted the UIScene lifecycle
+does not launch.** UIKit traps (`EXC_BREAKPOINT`) in
+`_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption` while the first
+scene is being created, before any code in this repo runs. Apple warned at
+WWDC25 that this would come with the next major SDK; it arrived here as the first
+Xcode 27 build crashing on every launch while the widget kept working. The fix
+is `UIApplicationSceneManifest` in `Info.plist` plus `SceneDelegate.swift`.
+
+Adopting it moves things, and the relay depends on every one of them:
+
+| App delegate lifecycle | Scene lifecycle |
+| --- | --- |
+| cold launch URL in `launchOptions` | `connectionOptions.urlContexts` in `scene(_:willConnectTo:options:)` |
+| warm URL in `application(_:open:options:)` | `scene(_:openURLContexts:)` |
+| `didBecomeActiveNotification` | `sceneDidBecomeActive(_:)`, and `UIScene.didActivateNotification` for the countdown |
+| `didEnterBackgroundNotification` | `sceneDidEnterBackground(_:)`, which the snapshot is documented against |
+| `UIWindow(frame:)` in the app delegate | `UIWindow(windowScene:)` in the scene delegate |
+
+UIKit stops calling the app delegate's URL and lifecycle methods altogether,
+even when they are implemented, so nothing fails loudly if one is left behind:
+it just never runs. A window made with `UIWindow(frame:)` is never put on
+screen, which for the cover would mean the app list during the handoff.
+
+**The launch URL arrives once now.** Under the app delegate, UIKit also called
+`application(_:open:options:)` after launch, which is how expo-linking learned
+the initial URL Expo Router reads. `scene(_:openURLContexts:)` is not called for
+it, so `SceneDelegate` replays both halves itself: the URL goes into React
+Native's `launchOptions`, and anything that is not a relay is passed to
+`AppDelegate.forwardToLinking`, the path the Expo subscribers and RN's Linking
+were written for.
+
+**A warm URL can arrive twice.** On iOS 26 and later `scene(_:openURLContexts:)`
+is reported to fire twice for one tap, home screen widgets in particular (Apple
+forums thread 801287, FB20301454). `RelayDelivery` folds the repeat: the same URL
+within a second of the accepted one is the same tap. Being mid-relay is not
+enough on its own, because a widget in the Today View can be tapped over the
+running app without it leaving, and the same row tapped again over a pinned
+cover means "go now".
+
+Why a hand-written scene delegate rather than Expo's `EXExpoAppSceneDelegate`:
+that one needs `expo` 57.0.23 or newer, its config plugin only runs under
+prebuild, and it starts React Native inside `scene(_:willConnectTo:options:)`
+before the app sees the URL. The relay needs the opposite order, the cover up
+before React Native starts and a relay URL never forwarded to JavaScript. RN
+0.86's factory takes any window (`startReactNative(withModuleName:in:)`), which
+is all this needs.
+
+## Who the relay answers
+
+A URL scheme has no caller identity. `sourceApplication` is nil for every app
+outside the team, and a widget tap carries none either, so the relay cannot
+ask who sent it. It can ask what the sender wants opened, and the widget can
+only ever have linked two kinds of thing: a row the user saved, or one of its
+own fallback rows. `RelayAllowance` honours exactly those, as exact strings,
+and nothing that names this app's own scheme.
+
+Exact strings, not parsed URLs, because the payload of a real tap IS the
+stored string: `DeepLink.launchURL` escapes every reserved character and
+`URLComponents` decodes once. Parsing first would add a normalisation step
+the two sides do not share. A prefix or scheme match would let a configured
+`spotify://` vouch for any Spotify deep link a page cares to send.
+
+A refusal is deliberately quiet. The URL is handed on as if it were not a
+relay, Expo Router sends it to `/open`, and that screen only goes back.
+
+**Known behavior: a stale row is refused too.** The list is read at tap time,
+and a reload is a request rather than a redraw, so for a few seconds after a
+row is edited or deleted the widget can still draw the old one. A tap on it
+opens TSP instead of the old target, which from the home screen looks like the
+widget doing nothing. Accepted: it is rare, it needs the app in the foreground
+a moment earlier, and for a deleted row it is the right answer. If it ever
+shows up in practice, the cheap fix is a grace set holding the previous save's
+`urlString`s. Loosening the comparison to a prefix or a scheme is not a fix.
+
+The whole decision is `RelayRoute.decide`, and `Relay.handle` only acts on it.
+That is what lets `./scripts/test-relay-gate` build links with the widget's own
+`DeepLink.launchURL` and run the app's real decision on them.
 
 ## The dead 420 milliseconds
 
@@ -492,6 +586,10 @@ running iOS 26.6:
 Never once earlier, and not on the host window either, which listens precisely
 to catch that case. For that first stretch the finger belongs to the home
 screen and the system does not hand it over.
+
+That trace predates the scene lifecycle. `scene(_:openURLContexts:)` and the
+scene's activation are the same two moments under new names, but nobody has
+re-measured them, so `touchSettleDelay` is still the iOS 26.6 number.
 
 Two consequences shaped the whole feature.
 
@@ -833,9 +931,10 @@ The app target has no XCTest bundle, and adding one means surgery on a committed
 ./scripts/test-relay-gate
 ```
 
-`npm test` does **not** run it. This works only while `RelayGate.swift` and
-`RelayReturn.swift` import nothing but Foundation; a single `import UIKit` in
-either deletes the native half's only executable test, silently.
+`npm test` does **not** run it. This works only while `RelayGate.swift`,
+`RelayReturn.swift`, `RelayRoute.swift` and the widget's `DeepLink.swift` and
+`LauncherApp.swift` import nothing but Foundation; a single `import UIKit` in
+any of them deletes the native half's only executable test, silently.
 
 Two habits the suite depends on:
 

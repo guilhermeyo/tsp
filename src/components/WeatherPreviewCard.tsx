@@ -81,17 +81,28 @@ export function WeatherPreviewCard({
   theme: Theme;
   language: AppLanguage;
 }) {
-  const [state, setState] = useState<State>({ status: 'idle' });
   const s = useStrings();
   const { latitude, longitude, unit } = weather;
 
+  /**
+   * What a finished request answered, and which request that was. The state
+   * on screen is DERIVED from it rather than set at the start of the effect:
+   * with no place there is nothing to fetch and the card is idle, and with a
+   * place whose answer has not arrived yet it is loading. Setting either from
+   * inside the effect would render every change of city or unit twice, once
+   * with the old answer and once more with the new state.
+   */
+  const request =
+    latitude === null || longitude === null ? null : `${latitude},${longitude},${unit},${language}`;
+  const [answer, setAnswer] = useState<{ request: string; state: State } | null>(null);
+
   useEffect(() => {
-    if (latitude === null || longitude === null) {
-      setState({ status: 'idle' });
-      return;
-    }
+    if (request === null || latitude === null || longitude === null) return;
     let cancelled = false;
-    setState({ status: 'loading' });
+    // Same eight seconds as the city search, for the same captive-portal reason:
+    // without it the card says Loading for as long as iOS takes to give up.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     const url =
       'https://api.open-meteo.com/v1/forecast' +
@@ -99,28 +110,41 @@ export function WeatherPreviewCard({
       '&daily=weather_code,temperature_2m_max' +
       `&timezone=auto&forecast_days=5&temperature_unit=${unit}`;
 
-    fetch(url)
+    fetch(url, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('http'))))
       .then((json: { daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[] } }) => {
         if (cancelled) return;
         const d = json.daily;
-        setState({
-          status: 'ok',
-          days: d.time.map((iso, i) => ({
-            weekday: weekdayLabel(iso, language),
-            code: d.weather_code[i] ?? 3,
-            temperature: Math.round(d.temperature_2m_max[i] ?? 0),
-          })),
+        setAnswer({
+          request,
+          state: {
+            status: 'ok',
+            days: d.time.map((iso, i) => ({
+              weekday: weekdayLabel(iso, language),
+              code: d.weather_code[i] ?? 3,
+              temperature: Math.round(d.temperature_2m_max[i] ?? 0),
+            })),
+          },
         });
       })
       .catch(() => {
-        if (!cancelled) setState({ status: 'failed' });
-      });
+        if (!cancelled) setAnswer({ request, state: { status: 'failed' } });
+      })
+      .finally(() => clearTimeout(timeout));
 
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
+      controller.abort();
     };
-  }, [latitude, longitude, unit, language]);
+  }, [request, latitude, longitude, unit, language]);
+
+  const state: State =
+    request === null
+      ? { status: 'idle' }
+      : answer?.request === request
+        ? answer.state
+        : { status: 'loading' };
 
   const color = textColor(theme);
   const dim = theme.isDark ? 'rgba(235, 235, 245, 0.6)' : 'rgba(60, 60, 67, 0.6)';

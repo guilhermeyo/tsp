@@ -103,7 +103,7 @@ export const es: Strings = {
   notFoundLink: (app) => `Volver a ${app}`,
 
   // Gemela de ios/SimplePhoneWidget/WidgetViews.swift. Carácter por carácter.
-  widgetLauncherEmpty: 'Añade apps en Simple Phone',
+  widgetLauncherEmpty: 'Añade apps en TSP',
 
   fontLabels: {
     monospaced: 'Monoespaciada',
@@ -128,6 +128,8 @@ export const es: Strings = {
   },
   quoteDurationLabels: {
     instant: 'Instantáneo',
+    flash: 'Parpadeo',
+    glance: 'Vistazo',
     quick: 'Rápido',
     short: 'Corto',
     medium: 'Medio',

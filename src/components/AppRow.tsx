@@ -84,7 +84,7 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
     // A full swipe deletes with no confirmation and no undo, exactly like the
     // partial swipe's Delete button and the edit-mode minus. All three delete
     // paths in the original are unconfirmed; do not add an Alert to any of them.
-    if (peakSwipe.value >= rowWidth.current * FULL_SWIPE_RATIO) {
+    if (peakSwipe.get() >= rowWidth.current * FULL_SWIPE_RATIO) {
       onDelete();
     }
   }
@@ -117,6 +117,7 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
         // that is scrolling.
         onPress={onPress}
         onLayout={handleLayout}
+        accessibilityRole="button"
         // Opaque: this is what the red slides out from underneath.
         style={[styles.row, { backgroundColor: colors.card }]}
       >
@@ -124,7 +125,12 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
           // A pattern rather than a label plus the name: Japanese is verb-final,
           // so "Delete {name}" cannot be assembled by concatenation. The name
           // itself is the user's own text and is never translated.
-          <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel={s.a11yDeleteApp(app.name)}>
+          <Pressable
+            onPress={onDelete}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={s.a11yDeleteApp(app.name)}
+          >
             <SymbolView
               name="minus.circle.fill"
               size={22}
@@ -170,7 +176,12 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
           // `onPressIn`, not `onPress`: the grabber must take over the moment
           // the finger lands, or the drag would only begin after the finger
           // lifted. `drag()` is a no-op unless the list has `dragEnabled`.
-          <Pressable onPressIn={drag} hitSlop={8} accessibilityLabel={s.a11yReorderApp(app.name)}>
+          <Pressable
+            onPressIn={drag}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={s.a11yReorderApp(app.name)}
+          >
             <SymbolView
               name="line.3.horizontal"
               size={22}
@@ -206,24 +217,31 @@ function DeleteAction({ translation, peak, color, onPress }: DeleteActionProps) 
   // on its own and the label needs no plumbing through `renderRightActions`.
   const s = useStrings();
 
+  // `get()` and `set()` rather than `.value`, which is Reanimated's API for
+  // code the React Compiler sees: a prop written through `.value` reads to the
+  // compiler as a mutated prop.
   useAnimatedReaction(
-    () => translation.value,
+    () => translation.get(),
     (current) => {
       const dragged = -current;
       if (dragged <= 0) {
         // Back at rest. Resetting on the UI thread, rather than from a JS-side
         // gesture callback, keeps the peak from carrying into the next swipe.
-        peak.value = 0;
+        peak.set(0);
         return;
       }
-      if (dragged > peak.value) {
-        peak.value = dragged;
+      if (dragged > peak.get()) {
+        peak.set(dragged);
       }
     }
   );
 
   return (
-    <Pressable onPress={onPress} style={[styles.action, { backgroundColor: color }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[styles.action, { backgroundColor: color }]}
+    >
       <Text style={styles.actionLabel}>{s.commonDelete}</Text>
     </Pressable>
   );
