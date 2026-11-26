@@ -92,9 +92,10 @@ enum Relay {
     WidgetCenter.shared.reloadTimelines(ofKind: "SimplePhoneWeather")
 
     // No `releaseHold` here. The relay is released when the app has actually
-    // LEFT (`didEnterBackground`), or below when the open failed. Releasing at
-    // the call site left the handoff itself unguarded, so an activation landing
-    // mid-handoff could pull the cover down and show the list.
+    // LEFT (`sceneDidEnterBackground`), or below when the open failed.
+    // Releasing at the call site left the handoff itself unguarded, so an
+    // activation landing mid-handoff could pull the cover down and show the
+    // list.
     UIApplication.shared.open(target, options: [:]) { success in
       guard !success else { return }
       // The app is staying put, so the cover has to come down: it is above the
@@ -149,8 +150,8 @@ class AppDelegate: ExpoAppDelegate {
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
 
-  /// Kept for `startReactNative`. A launch URL is no longer in here: it arrives
-  /// on the scene instead.
+  /// Kept for `startReactNative`. Holds no URL; launch URLs arrive on the
+  /// scene.
   private var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
 
   public override func application(
@@ -195,17 +196,19 @@ class AppDelegate: ExpoAppDelegate {
     rootViewController = window.rootViewController
   }
 
-  /// A URL that is not a relay, taking the path `application(_:open:options:)`
-  /// took before scenes: the Expo subscribers first (expo-linking keeps the
-  /// initial URL Expo Router reads, and posts its url event), then React
-  /// Native's Linking. A relay URL never gets here.
+  /// A URL that is not a relay. UIKit does not call
+  /// `application(_:open:options:)` under scenes, so this is that route by
+  /// hand: the Expo subscribers first (expo-linking keeps the initial URL Expo
+  /// Router reads, and posts its url event), then React Native's Linking. A
+  /// relay URL never gets here.
   @discardableResult
   func forwardToLinking(_ url: URL, options: [UIApplication.OpenURLOptionsKey: Any]) -> Bool {
     super.application(UIApplication.shared, open: url, options: options)
       || RCTLinkingManager.application(UIApplication.shared, open: url, options: options)
   }
 
-  /// Handoff, Spotlight and universal links, by the same route as before.
+  /// Handoff, Spotlight and universal links: the
+  /// `application(_:continue:restorationHandler:)` route, by hand.
   @discardableResult
   func forwardToLinking(_ userActivity: NSUserActivity) -> Bool {
     let result = RCTLinkingManager.application(

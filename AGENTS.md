@@ -32,7 +32,8 @@ app.json                  JS-side config only: scheme, name, build properties.
 ios/                      the Xcode project. TWO TARGETS. COMMITTED. SOURCE.
   SimplePhone/            the app target. AppDelegate (the relay, React Native),
                           SceneDelegate (the window, every URL and the two lifecycle
-                          moments the cover needs), QuoteScreen (when the cover exists), CoverChrome (what it looks like), QuoteCatalog
+                          moments the cover needs), QuoteScreen (when the cover
+                          exists), CoverChrome (what it looks like), QuoteCatalog
                           (phrases and tallies), RelayGate and RelayReturn (the two
                           pure rules, Foundation only, the only tested Swift here).
   SimplePhoneWidget/      Swift for the WidgetKit extension.

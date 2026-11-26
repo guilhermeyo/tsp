@@ -25,8 +25,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // screen under this lifecycle, and `UIWindow(frame:)` makes exactly that.
     let window = UIWindow(windowScene: windowScene)
     self.window = window
-    // expo-system-ui and reanimated's keyboard observer still look the window
-    // up through the app delegate, where it lived before scenes.
+    // expo-system-ui and reanimated's keyboard observer look the window up
+    // through the app delegate.
     app?.window = window
     QuoteScreen.attach(hostWindow: window)
 
@@ -40,10 +40,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // Covering first closes that gap for free.
     var launchOptions: [UIApplication.LaunchOptionsKey: Any] = [:]
     if let context = connectionOptions.urlContexts.first {
-      // Handed to React Native as well, as UIKit's launchOptions used to be, so
-      // `Linking.getInitialURL()` still reports a launch URL. That includes a
-      // relay URL, which JavaScript must therefore never act on: see the note
-      // at the top of `src/app/_layout.tsx`.
+      // Handed to React Native too, so `Linking.getInitialURL()` reports a
+      // launch URL. That includes a relay URL, which JavaScript must therefore
+      // never act on: see the note at the top of `src/app/_layout.tsx`.
       launchOptions[.url] = context.url
       if let source = context.options.sourceApplication {
         launchOptions[.sourceApplication] = source

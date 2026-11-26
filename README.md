@@ -459,8 +459,8 @@ another. On a phone that has the free-team build, the order is:
 2. Uninstall the free-team build. Its placed widgets go with it.
 3. Install the Unio build, copy the data into the new container, and place the widgets again.
 
-Uninstalling the last app in a group deletes that group's container. Step 1 can only be skipped if the
-old Swift app, which shares the old group, is still installed on the same phone.
+Uninstalling the last app in a group deletes that group's container. Step 1 can only be skipped if
+the old Swift app, which shares the old group, is still installed on the same phone.
 
 ### Byte-identical in two plists, equal in three Swift files
 
@@ -600,10 +600,9 @@ private static func rawData() -> Data? {
 ```
 
 So a value copied over verbatim from the old container loads whichever form it is in, which matters
-now that the App Group changed: `Data` from the old Swift app, a String from a free-team build of this
-one. Open the app once and the
-first save rewrites the key as a String from then on. No migration code, no version field, no
-one-shot upgrade path to maintain.
+now that the App Group changed: `Data` from the old Swift app, a String from a free-team build of
+this one. Open the app once and the first save rewrites the key as a String from then on. No
+migration code, no version field, no one-shot upgrade path to maintain.
 
 ### Never write config through an object-bridging API
 
@@ -655,8 +654,8 @@ xcrun devicectl device install app --device <UDID> \
   /tmp/tsp-dd/Build/Products/Release-iphoneos/SimplePhone.app
 ```
 
-Signing is automatic under team `QLS3CMFZ92`. `-allowProvisioningUpdates` lets `xcodebuild` create or
-renew both profiles, and `-allowProvisioningDeviceRegistration` adds a new phone to the team.
+Signing is automatic under team `QLS3CMFZ92`. `-allowProvisioningUpdates` lets `xcodebuild` create
+or renew both profiles, and `-allowProvisioningDeviceRegistration` adds a new phone to the team.
 
 If a Pods script phase such as `[RNDeps] Replace React Native Dependencies` fails, check
 `ios/.xcode.env.local` (gitignored) first. It overrides `NODE_BINARY`, and a path into Homebrew's

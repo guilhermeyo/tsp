@@ -13,10 +13,11 @@ import UIKit
 ///
 /// UIKit, not SwiftUI and certainly not React Native. This runs inside the
 /// scene's URL callouts (`SceneDelegate`), which on a cold launch is BEFORE
-/// React Native has a bridge, let alone a rendered view. A UIWindow put up here paints immediately, over the launch
-/// image. Anything on the JS side would appear only after Hermes, the bundle
-/// and Expo Router were done, by which point the target app is already opening
-/// and the phrase would flash in behind it, or not at all.
+/// React Native has a bridge, let alone a rendered view. A UIWindow put up here
+/// paints immediately, over the launch image. Anything on the JS side would
+/// appear only after Hermes, the bundle and Expo Router were done, by which
+/// point the target app is already opening and the phrase would flash in behind
+/// it, or not at all.
 ///
 /// THE SNAPSHOT. The other half of the job, and the half no overlay can do on
 /// its own. When iOS foregrounds a warm app it replays the snapshot it took at
@@ -1063,12 +1064,12 @@ enum QuoteScreen {
   /// shade to the host window. This only touches the two containers `fill`
   /// painted.
   ///
-  /// Synchronous, and flushed inside the `sceneDidEnterBackground` callout, for the
-  /// same reason `show` flushes: iOS snapshots as soon as that callout returns.
-  /// An uncommitted repaint would put the OLD line in the snapshot while the
-  /// next foreground came back to the new one -- which is precisely the
-  /// mid-transition swap the keep-rule exists to prevent, reintroduced by the
-  /// fix for it.
+  /// Synchronous, and flushed inside the `sceneDidEnterBackground` callout, for
+  /// the same reason `show` flushes: iOS snapshots as soon as that callout
+  /// returns. An uncommitted repaint would put the OLD line in the snapshot
+  /// while the next foreground came back to the new one -- which is precisely
+  /// the mid-transition swap the keep-rule exists to prevent, reintroduced by
+  /// the fix for it.
   private static func refill(_ config: QuoteCatalog.Config, phrase: QuoteCatalog.Quote?) {
     guard let overlay = window else { return }
 

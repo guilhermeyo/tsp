@@ -30,7 +30,7 @@ const swiftFiles = ['ios/SimplePhone', 'ios/SimplePhoneWidget', 'modules']
 const literalsIn = (pattern: RegExp): string[] =>
   swiftFiles.flatMap((path) => Array.from(source(path).matchAll(pattern), (match) => match[1] ?? ''));
 
-/** Only the strings under the application-groups key, not any <string> in the plist. */
+/** The strings under the application-groups key only, not every <string>. */
 const signedGroups = (plist: string): string[] => {
   const block = /<key>com\.apple\.security\.application-groups<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(plist);
   return Array.from((block?.[1] ?? '').matchAll(/<string>([^<]*)<\/string>/g), (match) => match[1] ?? '');

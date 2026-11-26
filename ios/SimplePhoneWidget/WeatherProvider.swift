@@ -49,10 +49,11 @@ struct WeatherProvider: TimelineProvider {
         // starts claiming a city they have never been to, and keeps fetching.
         //
         // Not picked yet, or a build without the App Group entitlement where
-        // this extension cannot read the app's config at all: fall back to a real place, because a
-        // real forecast for an obviously-wrong city beats an empty box -- the
-        // same bargain `BundledDefaults` makes for the launcher. An unreadable
-        // suite decodes `enabled` as true, so that case still lands here.
+        // this extension cannot read the app's config at all: fall back to a
+        // real place, because a real forecast for an obviously-wrong city beats
+        // an empty box -- the same bargain `BundledDefaults` makes for the
+        // launcher. An unreadable suite decodes `enabled` as true, so that case
+        // still lands here.
         //
         // Turned off on purpose: honour it. Render the empty state and issue
         // no request.

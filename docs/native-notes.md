@@ -379,8 +379,8 @@ because the entitlement is verified before your code ever runs.
 **The id belongs to a team.** App Group ids are globally unique, and whoever registers one owns it.
 Moving this project from a free personal team to the paid Unio team meant a new group,
 `group.com.guilherme44.tsp`: Apple will not issue `group.com.guilherme44.simple-phone` to a second
-team, and a process signed by one team cannot open another team's container. Changing team is changing
-container, and the data does not follow on its own.
+team, and a process signed by one team cannot open another team's container. Changing team is
+changing container, and the data does not follow on its own.
 
 **The string is written five times, and that is the cheaper option.** Both entitlements, plus a
 literal in `ConfigStore.swift`, `QuoteCatalog.swift` and `LauncherNativeModule.swift`. One shared
@@ -503,7 +503,7 @@ is `UIApplicationSceneManifest` in `Info.plist` plus `SceneDelegate.swift`.
 
 Adopting it moves things, and the relay depends on every one of them:
 
-| Before | Now |
+| App delegate lifecycle | Scene lifecycle |
 | --- | --- |
 | cold launch URL in `launchOptions` | `connectionOptions.urlContexts` in `scene(_:willConnectTo:options:)` |
 | warm URL in `application(_:open:options:)` | `scene(_:openURLContexts:)` |
