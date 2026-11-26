@@ -540,6 +540,26 @@ before React Native starts and a relay URL never forwarded to JavaScript. RN
 0.86's factory takes any window (`startReactNative(withModuleName:in:)`), which
 is all this needs.
 
+## Who the relay answers
+
+A URL scheme has no caller identity. `sourceApplication` is nil for every app
+outside the team, and a widget tap carries none either, so the relay cannot
+ask who sent it. It can ask what the sender wants opened, and the widget can
+only ever have linked two kinds of thing: a row the user saved, or one of its
+own fallback rows. `RelayAllowance` honours exactly those, as exact strings,
+and nothing that names this app's own scheme.
+
+Exact strings, not parsed URLs, because the payload of a real tap IS the
+stored string: `DeepLink.launchURL` escapes every reserved character and
+`URLComponents` decodes once. Parsing first would add a normalisation step
+the two sides do not share. A prefix or scheme match would let a configured
+`spotify://` vouch for any Spotify deep link a page cares to send.
+
+A refusal is deliberately quiet. The URL is handed on as if it were not a
+relay, Expo Router sends it to `/open`, and that screen only goes back. A
+stale widget timeline tapped in the moment after a row was edited lands here
+too, and opening the app is the right answer for it as well.
+
 ## The dead 420 milliseconds
 
 **iOS delivers no touch to this app for roughly the first 420ms of a widget

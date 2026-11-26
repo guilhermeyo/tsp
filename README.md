@@ -149,7 +149,8 @@ src/
   store/                  the config store and the JSON contract with Swift.
   theme/                  fonts and sizing tables.
 docs/native-notes.md      the teaching document for the native half.
-scripts/                  brand asset generation.
+docs/app-store.md         the release: metadata, privacy answers, what is left to do by hand.
+scripts/                  the native test runner, and brand asset generation.
 AGENTS.md                 the rules file. Read it before writing code here.
 ```
 
@@ -173,6 +174,7 @@ wrong. They are the parts worth reading before changing anything.
 | Bare project | `ios/` is committed. `prebuild` would delete it without asking. |
 | The relay | A widget tap goes to the host app first, then forwards. Nothing avoids this. |
 | Own URL scheme | `simplephonern`, not `simplephone`, so the Swift original can coexist. |
+| Relay allowance | A relay opens only a row the user configured or a bundled fallback, never whatever a link carries. |
 | Config as a JSON string | Never object bridging. Bridging coerces `true` to `1` and Swift then throws away every app you added, silently. |
 | App Group id in five files | Byte identical in both entitlements, or signing fails with an unrelated error. Equal in three Swift files too, which a test checks. |
 | Widget `kind` string frozen | Renaming it blanks every widget already placed, permanently, with no migration API. |
@@ -182,8 +184,8 @@ wrong. They are the parts worth reading before changing anything.
 `npx tsc --noEmit` and `npm test` both have to be clean before anything is called done. TypeScript is
 strict, with no `any` and no `@ts-ignore`.
 
-There are 267 tests, and the suite has an opinion about what deserves one. Everything worth testing
-here is a pure function, and the coverage concentrates on the five places where being wrong is
+There are 378 tests, and the suite has an opinion about what deserves one. Everything worth testing
+here is a pure function, and the coverage concentrates on the places where being wrong is
 **silent** rather than loud:
 
 | Under test | What it costs to get wrong |
@@ -193,6 +195,8 @@ here is a pure function, and the coverage concentrates on the five places where 
 | deep link parsing | a widget tap that opens nothing, or the wrong thing |
 | quote stats parsing | a settings screen that crashes on a stale blob |
 | the App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero, while the app looks fine |
+| the release config: bundle ids, versions, signing, privacy manifests | an upload refused, or a review question, weeks later |
+| the Swift twins of TypeScript data | a widget that disagrees with the preview drawn of it |
 
 Three rules keep it useful:
 
@@ -206,8 +210,9 @@ Three rules keep it useful:
 
 ## Roadmap
 
-- **App Store submission**, in the next few days. The blockers are documented under "App Store risk"
-  below, and `App-Prefs://` has to come out of the shipped defaults first.
+- **App Store submission.** The build is ready and archives for App Store Connect. What remains is
+  account work: the app record, two web pages, screenshots and the upload. `docs/app-store.md` has
+  the metadata in English and Portuguese, the privacy answers and every step.
 - **Phrase surface as a place for a sponsor slot.** The hop already holds your attention for a
   second; if this ever carries advertising, that is where it goes, and a paid tier removes it. Not
   built, not decided, written down so the intent is public.
@@ -364,15 +369,30 @@ Widget row  ->  simplephonern://open?u=whatsapp%3A%2F%2F
   SceneDelegate hands it to Relay, BEFORE React Native starts
                           |
                           v
-          Linking.openURL("whatsapp://")  ->  WhatsApp opens
+  RelayAllowance: is whatsapp:// a row the widget could have linked?
                           |
                           v
-          router.back() pops the relay screen
+  the cover goes up, then UIApplication.open("whatsapp://")  ->  WhatsApp opens
 ```
 
 **The flash is expected.** Simple Phone genuinely launches, for real, on every widget tap. You will
 see it for a fraction of a second before the target app takes over. There is no way around it and no
 API to suppress it. Do not treat it as a bug to fix.
+
+### Only what the widget could have linked
+
+The relay is a URL scheme, so anything can call it: a link on a web page, another app. The prompt
+the user answers then names this app, not whatever `u` points at, and an unexamined relay would
+open any other app's deep link on their behalf, the Shortcuts runner included.
+
+So `RelayAllowance` (in `ios/SimplePhone/RelayReturn.swift`, tested by `./scripts/test-relay-gate`)
+honours a target only if it is one of the user's configured rows, compared as the exact stored
+string, or one of the widget's bundled fallback rows, which is what it renders before any config
+exists. It also refuses this app's own scheme. A refused relay is not an error: the URL goes on to
+Expo Router like any other, lands on `src/app/open.tsx`, and the app simply opens.
+
+The consequence for testing by hand: a relay URL typed into `simctl` has to name a row that is
+actually in the list.
 
 ### The scheme is `simplephonern`, not `simplephone`
 
@@ -449,11 +469,25 @@ process signed by Unio cannot open that container at all, so no code here tries 
 data is copied into the new container once, by hand. The key, the JSON and every other key in the
 suite (`quote_stats`, `weather_cache`) are unchanged.
 
+### The bundle id changed too, and that is free
+
+Builds up to November 2026 were `com.guilherme44.simple-phone-rn`. The App Store build is
+`com.guilherme44.tsp`, with the widget at `com.guilherme44.tsp.widget`: the old id named the React
+Native port rather than the product, nothing had been published under it, and after the first
+upload a bundle id is permanent.
+
+The App Group did not change. Both ids are signed by the Unio team and both carry
+`group.com.guilherme44.tsp`, so the new app installs beside an old Unio build, not over it, and
+opens the same container on its first launch: same apps, same phrases, same counters. Placed
+widgets belong to the app that installed them, so the widgets are placed again from the new app,
+and the old one can then be deleted. Deleting it does not delete the group while the new app is
+still installed.
+
 ### Installing over the free-team build
 
-The bundle id did not change, but its application-identifier prefix did (`2L3TMGME4A.` is now
-`QLS3CMFZ92.`), and iOS refuses to install a build from one team over the same bundle id from
-another. On a phone that has the free-team build, the order is:
+The application-identifier prefix changed with the team (`2L3TMGME4A.` is now `QLS3CMFZ92.`), and
+iOS refuses to install a build from one team over the same bundle id from another. On a phone that
+has the free-team build, the order is:
 
 1. Export `launcher_config` and `quote_stats` from `group.com.guilherme44.simple-phone`.
 2. Uninstall the free-team build. Its placed widgets go with it.
@@ -529,7 +563,7 @@ shared. The result:
 - **Neither side can detect this.** There is no error, no exception, no log line. A missing
   entitlement and an empty-but-present suite are indistinguishable from inside the process.
 
-So if the widget shows the five stock Portuguese entries while your app shows your own list, do not
+So if the widget shows the four stock English entries while your app shows your own list, do not
 debug the JSON. Check the entitlements first. And do not delete the `?? .standard` fallback: without
 it the app crashes on a signing tier where it would otherwise work.
 
@@ -623,7 +657,7 @@ The failure chain, in order:
 4. `ConfigStore.load()`'s `try?` swallows it and returns `.default`.
 5. **The entire config resets.** Every app the user added is gone.
 
-No error is logged anywhere. The user just opens the widget one day and finds five Portuguese
+No error is logged anywhere. The user just opens the widget one day and finds four English
 defaults. Do not make it possible.
 
 ---
@@ -657,6 +691,12 @@ xcrun devicectl device install app --device <UDID> \
 Signing is automatic under team `QLS3CMFZ92`. `-allowProvisioningUpdates` lets `xcodebuild` create
 or renew both profiles, and `-allowProvisioningDeviceRegistration` adds a new phone to the team.
 
+The product is still called `SimplePhone.app`: the Xcode project, its targets and folders keep the
+old name, and only the bundle ids and the name under the icon changed.
+
+For the App Store, archive and export instead; the commands, `ios/ExportOptions.plist` and how to
+bump the version are in `docs/app-store.md`.
+
 If a Pods script phase such as `[RNDeps] Replace React Native Dependencies` fails, check
 `ios/.xcode.env.local` (gitignored) first. It overrides `NODE_BINARY`, and a path into Homebrew's
 `Cellar/` disappears on the next `brew upgrade`. `/opt/homebrew/bin/node` survives upgrades.
@@ -669,24 +709,25 @@ signing.
 The simulator has no third-party apps installed, and it cannot install them. Tapping a row that
 points at a real app fails with `LSApplicationWorkspaceErrorDomain` error 115.
 
-Of the five bundled defaults, **four are dead in the simulator**:
+All four bundled defaults are **dead in the simulator**:
 
-| Default    | URL             | Simulator |
-| ---------- | --------------- | --------- |
-| mensagens  | `sms://`        | fails     |
-| whatsapp   | `whatsapp://`   | fails     |
-| waze       | `waze://`       | fails     |
-| música     | `music://`      | fails     |
-| ajustes    | `App-Prefs://`  | works     |
+| Default    | URL                     | Simulator |
+| ---------- | ----------------------- | --------- |
+| mensagens  | `ichat://`              | fails     |
+| whatsapp   | `whatsapp-consumer://`  | fails     |
+| waze       | `waze://`               | fails     |
+| música     | `music://`              | fails     |
 
-Only `App-Prefs://`, `calshow://` and `photos-redirect://` actually resolve there. So the simulator
-is fine for layout, theming, navigation and persistence, and useless for confirming that
-tap-to-open works. **Tap-to-open is only truly testable on a real iPhone.**
+Only `calshow://` and `photos-redirect://` (and the private `App-Prefs://`, which ships nowhere)
+actually resolve there. So the simulator is fine for layout, theming, navigation and persistence,
+and useless for confirming that tap-to-open works. **Tap-to-open is only truly testable on a real
+iPhone.**
 
-You can still exercise the relay route itself without a widget:
+You can still exercise the relay route itself without a widget. Add Calendar from the catalog
+first, because the relay only opens a configured row:
 
 ```bash
-xcrun simctl openurl booted 'simplephonern://open?u=App-Prefs%3A%2F%2F'
+xcrun simctl openurl booted 'simplephonern://open?u=calshow%3A%2F%2F'
 ```
 
 ### Widget-specific testing
@@ -752,16 +793,11 @@ Two things that are still true and worth knowing:
 
 ## App Store risk
 
-Submission is imminent, so this section is a checklist rather than a hypothetical. Everything
-below has to be settled before the build goes up.
-
-**`App-Prefs://` in `src/domain/bundledDefaults.ts` is a documented Guideline 2.5.1 rejection
-trigger.** It is a private URL scheme. It works, it has worked for years, and Apple rejects apps for
-it. `calshow://` and `photos-redirect://` in the catalog carry the same exposure and are trivially
-greppable from the built binary.
-
-Remove `App-Prefs://` from the shipped defaults before any submission. The only public substitutes
-are:
+**`App-Prefs://` is gone from everything that ships.** It is a private URL scheme and a documented
+Guideline 2.5.1 rejection trigger. It was a fifth bundled default; there is no public scheme for
+the Settings root, so the row was removed rather than replaced, and a test fails if any string
+literal in `src/`, `ios/` or `modules/` names it again. A row a user added themselves is their data
+and keeps working. The only public substitutes would have been:
 
 - `UIApplication.openSettingsURLString`, which opens **this app's** settings page, not the Settings
   root.
@@ -769,6 +805,10 @@ are:
   page.
 
 Neither is the Settings root. There is no public API for that, on purpose.
+
+`calshow://` and `photos-redirect://` are still in the catalog, never in the defaults. They are
+undocumented rather than private, and launchers on the store use them; if a review objects, deleting
+those two entries is the whole fix.
 
 Two more exposures inherent to the genre:
 

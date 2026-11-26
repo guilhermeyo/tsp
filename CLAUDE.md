@@ -31,7 +31,10 @@ All four are explained in `AGENTS.md`.
 
 ## Working here
 
-- `npx tsc --noEmit` and `npm test` must both be clean before you claim anything is done.
+- `npx tsc --noEmit`, `npm test` and `npm run lint` must all be clean before you claim anything is
+  done, and `./scripts/test-relay-gate` too when the relay or the cover changed.
+- The App Store build is `com.guilherme44.tsp`. Releasing is in `docs/app-store.md`; archive and
+  export locally if asked, but never upload or submit on your own initiative.
 - Comment the native side generously and the obvious TypeScript not at all. The point of this repo
   is learning the native half.
 - This is a child of the **lifestyle** meta-repo: default branch `master`, commits via

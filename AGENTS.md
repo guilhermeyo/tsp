@@ -40,7 +40,8 @@ ios/                      the Xcode project. TWO TARGETS. COMMITTED. SOURCE.
 modules/launcher-native/  Swift for the local Expo module.          COMMITTED. SOURCE.
 src/                      the React Native app. TypeScript, strict.
 scripts/                  the native test runner, and brand asset generation.
-docs/                     teaching notes. Part 4 is the relay cover.
+docs/                     teaching notes (part 4 is the relay cover), and app-store.md,
+                          the release.
 ```
 
 **`ios/` is source here, not output.** That is the opposite of a default Expo project.
@@ -130,7 +131,12 @@ below.
 App Group:        group.com.guilherme44.tsp
 UserDefaults key: launcher_config
 Signing team:     Unio Innovation Ltda, QLS3CMFZ92
+Bundle ids:       com.guilherme44.tsp, and com.guilherme44.tsp.widget for the widget
 ```
+
+The bundle ids were `com.guilherme44.simple-phone-rn` until the App Store build. Once a build is
+uploaded they are permanent; do not change them again. `src/store/__tests__/release.test.ts` pins
+them in every build configuration and in `app.json`.
 
 ```json
 {"apps":[{"id":"<uuid>","name":"...","urlString":"..."}],
@@ -190,6 +196,18 @@ places that must agree, and only one of them decides whether a tap opens anythin
 `parseTarget` and `DeepLink.target(from:)` currently have no callers: the relay moved into
 `AppDelegate` and both parsers stayed behind. The tested parser is therefore NOT the running parser
 — a divergence to close before trusting `deepLink.test.ts` as coverage of the relay.
+
+### The relay opens only what the widget could link
+
+Any web page or app can send `simplephonern://open?u=<anything>`. `RelayAllowance` in
+`ios/SimplePhone/RelayReturn.swift` honours `u` only when it is, as an exact string, one of the
+stored rows' `urlString` or one of the widget's bundled fallback rows, and never when it is this
+app's own scheme. Anything else is not a relay: it goes on to Expo Router, lands on
+`src/app/open.tsx`, and the app just opens.
+
+Do not loosen it to a prefix or a scheme match: a configured `spotify://` must not vouch for every
+Spotify deep link. Its copy of the fallback list is checked against `bundledDefaults.ts` by jest, and
+the rule itself by `./scripts/test-relay-gate`.
 
 A widget tap can never open a third-party app directly. Never put a third-party scheme in a widget
 `Link` or `widgetURL`. See the relay story in `README.md`.
@@ -302,8 +320,11 @@ places where being wrong is SILENT rather than loud:
 | `parseTarget` | a widget tap opening nothing, or the wrong thing |
 | `parseQuoteCounts` | a settings screen crashing on a stale blob |
 | App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero |
+| Release config (`release.test.ts`) | an upload refused, a review question, a widget version mismatch |
+| Swift twins of TS data (fallback rows, empty label) | a widget that disagrees with its preview |
 | `RelayGate` (native) | a pinned cover with no way out: a launcher that never launches |
 | `RelayReturn` (native) | a missed phrase that cannot be recovered, or one offered forever |
+| `RelayAllowance` (native) | an open redirect onto every other app, or a widget row that opens nothing |
 
 Rules that keep it useful:
 
@@ -344,19 +365,36 @@ Time is always an argument here, never a wait: `durationElapsed(_:)` and
 Full Xcode.app is required. Command Line Tools alone cannot build an iOS app.
 
 **The simulator cannot test tap-to-open.** Third-party schemes fail there with
-`LSApplicationWorkspaceErrorDomain` 115. Only `App-Prefs://`, `calshow://` and `photos-redirect://`
-resolve, so four of the five bundled defaults are dead. Tap-to-open is only truly testable on a real
-iPhone.
+`LSApplicationWorkspaceErrorDomain` 115. Only `calshow://` and `photos-redirect://` resolve (and the
+private `App-Prefs://`, which ships nowhere), so all four bundled defaults are dead. Tap-to-open is
+only truly testable on a real iPhone.
 
-Exercise the relay route without a widget:
+Exercise the relay route without a widget. The relay opens only a configured row (see "The relay
+opens only what the widget could link" above), so add Calendar from the catalog first:
 
 ```bash
-xcrun simctl openurl booted 'simplephonern://open?u=App-Prefs%3A%2F%2F'
+xcrun simctl openurl booted 'simplephonern://open?u=calshow%3A%2F%2F'
 ```
 
 Signed by the paid Unio Innovation team (`QLS3CMFZ92`), automatic signing. The free personal team
 limits (7-day provisioning expiry, 10 App IDs, 3 devices) no longer apply; a development profile now
 lasts a year.
+
+### Releasing
+
+`docs/app-store.md` is the release: the archive and export commands, `ios/ExportOptions.plist`, the
+metadata, the privacy answers and the steps only the account owner can take. Two rules:
+
+- **A version bump touches five places**: `MARKETING_VERSION` (or `CURRENT_PROJECT_VERSION`) in the
+  app's and the widget's Debug and Release configurations, and `version` in `app.json`. The
+  Info.plists read the build settings and must keep doing so. `release.test.ts` fails until all of
+  them agree.
+- **Never upload, submit or release without being asked.** Archiving and exporting locally is fine;
+  anything that reaches App Store Connect is the owner's call.
+
+A new permission-gated API (location, camera, contacts) needs its usage description, its privacy
+manifest entry and its App Privacy answer in `docs/app-store.md`, together. The release test fails
+on a usage description, on purpose, so that adding one is a decision rather than an accident.
 
 ---
 
