@@ -624,16 +624,26 @@ npx expo run:ios                      # simulator
 # clears and regenerates it by default. See "This is a bare project".
 ```
 
-For a device build:
+For a device build, use Release. Debug does not link in this project
+(`cannot link directly with 'SwiftUICore'`), and Release embeds `main.jsbundle`, so the phone runs
+with no Metro:
 
 ```bash
 xcrun devicectl list devices          # note the UDID; the phone must be UNLOCKED
 xcodebuild -workspace ios/SimplePhone.xcworkspace -scheme SimplePhone \
-  -sdk iphoneos -destination 'generic/platform=iOS' \
-  -allowProvisioningUpdates -derivedDataPath /tmp/sp-dd-dev build
+  -configuration Release -destination 'platform=iOS,id=<UDID>' \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  -derivedDataPath /tmp/tsp-dd build
 xcrun devicectl device install app --device <UDID> \
-  /tmp/sp-dd-dev/Build/Products/Debug-iphoneos/SimplePhone.app
+  /tmp/tsp-dd/Build/Products/Release-iphoneos/SimplePhone.app
 ```
+
+Signing is automatic under team `QLS3CMFZ92`. `-allowProvisioningUpdates` lets `xcodebuild` create or
+renew both profiles, and `-allowProvisioningDeviceRegistration` adds a new phone to the team.
+
+If a Pods script phase such as `[RNDeps] Replace React Native Dependencies` fails, check
+`ios/.xcode.env.local` (gitignored) first. It overrides `NODE_BINARY`, and a path into Homebrew's
+`Cellar/` disappears on the next `brew upgrade`. `/opt/homebrew/bin/node` survives upgrades.
 
 Full Xcode.app is required. Command Line Tools alone cannot build an iOS app: no iOS SDK, no
 signing.
@@ -684,9 +694,16 @@ Everything here was confirmed on this machine, not inferred from documentation.
 | React                      | 19.2.3                                              |
 | Native workflow            | bare — `ios/` committed, no prebuild                |
 | TypeScript                 | 6.0.3                                               |
-| Xcode                      | 26.6 (17F113)                                       |
+| Xcode                      | 27.2 (27B52)                                        |
 | CocoaPods                  | 1.17.0, via Homebrew at `/opt/homebrew/bin/pod`     |
-| Node / npm                 | 26.0.0 / 11.12.1                                    |
+| Node / npm                 | 26.13.1 / 11.20.0                                   |
+| Signing                    | Unio Innovation Ltda, `QLS3CMFZ92`, automatic       |
+| Release device build       | builds from the command line, embeds `main.jsbundle` |
+
+The last two rows were checked on **2026-11-26**: `xcodebuild` issued both development profiles
+with `group.com.guilherme44.simple-phone-rn`, and `codesign -d --entitlements -` shows that group
+and team on both the app and `PlugIns/SimplePhoneWidget.appex`. Installing and launching that build
+was not part of the check.
 
 **A widget extension was confirmed to build, embed and launch on this exact stack**, first under CNG
 and then again after the conversion to bare. `@bacons/apple-targets` issue #194 ("Adding a Widget

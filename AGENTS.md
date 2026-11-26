@@ -259,6 +259,17 @@ npx expo run:ios
 for a device, which is also what you want anyway: it embeds the JS bundle instead of tying the phone
 to a running Metro.
 
+```bash
+xcodebuild -workspace ios/SimplePhone.xcworkspace -scheme SimplePhone \
+  -configuration Release -destination 'platform=iOS,id=<udid>' \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  -derivedDataPath /tmp/tsp-dd build
+```
+
+The script phases run `node` from `NODE_BINARY`, which the gitignored `ios/.xcode.env.local`
+overrides. Point it at `/opt/homebrew/bin/node`, never at a `Cellar/` path: `brew upgrade` deletes
+that, and the build then fails in a Pods phase (`[RNDeps] Replace React Native Dependencies`).
+
 `react-native-loupe` is a dev dependency and an on-device debug overlay. It is off unless asked for,
 by mechanism rather than by reminder: the require sits inside a `process.env.EXPO_PUBLIC_LOUPE`
 branch that Metro folds away before it collects the dependency graph, so an ordinary build carries
