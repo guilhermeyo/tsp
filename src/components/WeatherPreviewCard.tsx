@@ -99,6 +99,10 @@ export function WeatherPreviewCard({
   useEffect(() => {
     if (request === null || latitude === null || longitude === null) return;
     let cancelled = false;
+    // Same eight seconds as the city search, for the same captive-portal reason:
+    // without it the card says Loading for as long as iOS takes to give up.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     const url =
       'https://api.open-meteo.com/v1/forecast' +
@@ -106,7 +110,7 @@ export function WeatherPreviewCard({
       '&daily=weather_code,temperature_2m_max' +
       `&timezone=auto&forecast_days=5&temperature_unit=${unit}`;
 
-    fetch(url)
+    fetch(url, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('http'))))
       .then((json: { daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[] } }) => {
         if (cancelled) return;
@@ -125,10 +129,13 @@ export function WeatherPreviewCard({
       })
       .catch(() => {
         if (!cancelled) setAnswer({ request, state: { status: 'failed' } });
-      });
+      })
+      .finally(() => clearTimeout(timeout));
 
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
+      controller.abort();
     };
   }, [request, latitude, longitude, unit, language]);
 
