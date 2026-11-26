@@ -618,6 +618,49 @@ enum RelayGateTests {
     check(suspension.resume(at: 100) == nil, "a suspension in the future is not resumed")
   }
 
+  // MARK: - RelayDelivery
+
+  static let tap = "simplephonern://open?u=whatsapp%3A%2F%2F"
+
+  /// The ordinary relay: one tap, one delivery, one relay.
+  static func testTheFirstDeliveryStartsARelay() {
+    var delivery = RelayDelivery()
+    check(delivery.accept(tap), "the first delivery of a tap starts a relay")
+  }
+
+  /// The scene lifecycle's double call. Handling it would count the phrase
+  /// twice and restart a countdown the user may already be holding.
+  static func testTheSameTapDeliveredTwiceIsOneRelay() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap)
+    check(!delivery.accept(tap), "the same URL again, mid-relay, is the repeat")
+    check(!delivery.accept(tap), "and so is a third")
+  }
+
+  /// Nothing real may be swallowed: a different URL is a different request.
+  static func testADifferentURLIsNeverTheRepeat() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap)
+    check(delivery.accept("simplephonern://open?u=waze%3A%2F%2F"),
+          "a different URL mid-relay still starts its own")
+  }
+
+  /// Tapping the same row again later is a new tap. It cannot happen without
+  /// the app leaving first, and leaving is what ends the relay.
+  static func testTheSameRowAfterLeavingIsANewTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap)
+    delivery.finished()
+    check(delivery.accept(tap), "the same URL after the relay finished starts a new one")
+  }
+
+  /// A refused open ends the relay too, so tapping that row again works.
+  static func testFinishingWithNothingInFlightIsHarmless() {
+    var delivery = RelayDelivery()
+    delivery.finished()
+    check(delivery.accept(tap), "finishing first changes nothing")
+  }
+
   // MARK: - What a finger on the cover is asking for
 
   /// A thumb that has not gone anywhere is asking for nothing. It still pauses,
@@ -797,6 +840,12 @@ enum RelayGateTests {
     testResumingConsumesTheOffer()
     testClearDropsTheOffer()
     testACountdownFromTheFutureIsRefused()
+
+    testTheFirstDeliveryStartsARelay()
+    testTheSameTapDeliveredTwiceIsOneRelay()
+    testADifferentURLIsNeverTheRepeat()
+    testTheSameRowAfterLeavingIsANewTap()
+    testFinishingWithNothingInFlightIsHarmless()
 
     testAStillFingerPromisesNothing()
     testTremorIsNotAGesture()

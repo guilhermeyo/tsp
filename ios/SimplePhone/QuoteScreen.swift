@@ -85,6 +85,11 @@ enum QuoteScreen {
   /// main-queue hop, so there is no gap for an activation to slip through.
   private static var relayInFlight = false
 
+  /// Which relay URL is in flight, so the same tap delivered twice starts one
+  /// relay and not two. See `RelayDelivery`. Finished wherever
+  /// `relayInFlight` goes false.
+  private static var delivery = RelayDelivery()
+
   /// True once a frame containing the cover has demonstrably been committed.
   /// Survives a backgrounding, which is what lets a warm relay open the target
   /// with no frame wait at all: the cover has been on screen since before the
@@ -164,7 +169,10 @@ enum QuoteScreen {
   /// user never saw.
   private static var relayPhrase: String?
 
-  static func beginRelay() {
+  /// Starts a relay for `url`. False when `url` is the relay already in flight
+  /// delivered again, which must change nothing: see `RelayDelivery`.
+  static func beginRelay(for url: URL) -> Bool {
+    guard delivery.accept(url.absoluteString) else { return false }
     relayInFlight = true
     relayPhrase = nil
     clearCoverGestures()
@@ -181,6 +189,7 @@ enum QuoteScreen {
       rollOwed = true
       pendingReturn.clear()
     }
+    return true
   }
 
   /// Set when a return went uncollected, and honoured at the next exit.
@@ -330,6 +339,7 @@ enum QuoteScreen {
                               at: Date().timeIntervalSince1970)
     }
     relayInFlight = false
+    delivery.finished()
     // Every route that reports a finger stops at `relayInFlight`, so a finger
     // still down when the relay ends has no way left to report its own lift:
     // the gate would keep holding for a hand that is no longer there, and
@@ -462,6 +472,7 @@ enum QuoteScreen {
   /// be visible and tappable.
   static func dismissForFailure() {
     relayInFlight = false
+    delivery.finished()
     // Nothing was missed: the app never left, and the user is about to be
     // looking at an alert rather than at the phrase.
     pendingReturn.clear()
@@ -853,6 +864,7 @@ enum QuoteScreen {
   /// not going to open, so there is nothing left to guard.
   fileprivate static func openHostApp() {
     relayInFlight = false
+    delivery.finished()
     pendingReturn.clear()
     dismiss()
   }

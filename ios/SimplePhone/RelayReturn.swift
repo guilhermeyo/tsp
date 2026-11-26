@@ -162,3 +162,37 @@ struct RelaySuspension {
 
   var isPending: Bool { at != nil }
 }
+
+/// Tells a second relay apart from the same widget tap delivered twice.
+///
+/// Under the scene lifecycle iOS 26 and later can call
+/// `scene(_:openURLContexts:)` twice for ONE tap, and reports say it happens
+/// with home screen widgets in particular (Apple forums thread 801287,
+/// FB20301454). Handling the repeat would restart the relay from the top: the
+/// phrase counted again, the countdown re-armed, and a hold the user had
+/// already started dropped mid-read.
+///
+/// The rule needs no clock. The same URL while its relay is still in flight is
+/// the repeat, because a genuine second tap cannot happen without leaving the
+/// app first, and leaving is what `finished` is called on. A DIFFERENT URL
+/// always starts its own relay, so nothing real is ever swallowed.
+///
+/// Foundation only, like the two types above: `scripts/test-relay-gate`
+/// compiles this file.
+struct RelayDelivery {
+  private var inFlight: String?
+
+  /// True when `url` should start a relay, false when it is a repeat delivery
+  /// of the one already running.
+  mutating func accept(_ url: String) -> Bool {
+    guard url != inFlight else { return false }
+    inFlight = url
+    return true
+  }
+
+  /// The relay is over: the app left, or the open was refused. The next
+  /// delivery of any URL is a new tap.
+  mutating func finished() {
+    inFlight = nil
+  }
+}

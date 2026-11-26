@@ -49,7 +49,10 @@ private enum Relay {
     // returns -- painted by UIKit over the launch image on a cold start, with
     // React Native still booting behind it. Doing any of it in JavaScript would
     // have meant waiting out the whole cold start before the user saw a word.
-    QuoteScreen.beginRelay()
+    //
+    // A repeat delivery of the relay already running is still ours, so it is
+    // not forwarded to JavaScript, but it must not start a second relay.
+    guard QuoteScreen.beginRelay(for: url) else { return true }
     let hold = QuoteScreen.cover(in: window)
 
     // The OPEN is what waits a runloop turn: this also runs during
