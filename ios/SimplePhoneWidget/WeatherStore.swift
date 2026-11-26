@@ -9,7 +9,7 @@ import Foundation
 /// that has nothing to do with apps.
 ///
 /// A separate key also keeps the widget useful when the App Group does not
-/// share (free personal team): a cache this process both writes and reads never
+/// share (entitlement missing from the build, stale profile): a cache this process both writes and reads never
 /// has to cross the sandbox boundary, so the forecast renders even in the case
 /// where `ConfigStore.load()` can only see `BundledDefaults`.
 enum WeatherStore {

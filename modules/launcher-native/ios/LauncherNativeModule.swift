@@ -30,7 +30,7 @@ private let quoteStatsKey = "quote_stats"
 /// the app keeps working on its own defaults, but the widget is a different
 /// process reading a different sandbox, so it will render BundledDefaults
 /// forever and never reflect anything the user does in the app. That is a
-/// signing-tier symptom (free personal team, missing entitlement, stale
+/// signing-tier symptom (the entitlement missing from this build, or a stale
 /// provisioning profile), and no runtime check here can tell you which — the
 /// suite is nil either way. If the widget looks frozen on the default five
 /// rows, suspect signing before suspecting this file.
