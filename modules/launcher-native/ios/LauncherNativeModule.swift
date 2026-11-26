@@ -53,8 +53,9 @@ public class LauncherNativeModule: Module {
     Name("LauncherNative")
 
     // Constants are read once at module install time and exposed as plain
-    // properties on the JS object. Handy for asserting in JS that both sides
-    // agree on the contract without hardcoding the strings twice.
+    // properties on the JS object. Nothing in src/ reads them; jest.setup.ts
+    // mocks them, and src/store/__tests__/appGroup.test.ts keeps that mock's
+    // group id equal to the real one.
     Constants([
       "appGroupId": appGroupId,
       "configKey": configKey,
