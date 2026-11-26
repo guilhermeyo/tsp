@@ -37,8 +37,10 @@ export interface LauncherStore {
   updateTheme(patch: Partial<Theme>): void;
   setQuotesEnabled(enabled: boolean): void;
   setQuoteDuration(duration: QuoteDuration): void;
-  /** Trims, ignores empty, ignores an exact duplicate, appends to the END. */
-  /** Author is optional and trimmed away when blank, so `author` is never ''. */
+  /**
+   * Trims, ignores empty, ignores an exact duplicate, appends to the END.
+   * Author is optional and trimmed away when blank, so `author` is never ''.
+   */
   addQuote(text: string, author?: string): void;
   /** Replaces the line at `index`, keeping its position. Author cleared when blank. */
   updateQuote(previousText: string, text: string, author?: string): void;
@@ -76,11 +78,6 @@ type Action =
   | { type: 'setWeatherPlace'; place: WeatherPlace }
   | { type: 'setTemperatureUnit'; unit: TemperatureUnit };
 
-/**
- * Returning the SAME object reference means "nothing happened". The persistence
- * effect below keys off that identity, so a no-op action must never allocate a
- * new config, or it would write to disk and reload the widget for nothing.
- */
 /** Trims both, drops a blank author, and refuses a blank line. */
 function makeQuote(text: string, author?: string): Quote | null {
   const trimmedText = text.trim();
@@ -90,6 +87,10 @@ function makeQuote(text: string, author?: string): Quote | null {
 }
 
 /**
+ * Returning the SAME object reference means "nothing happened". The persistence
+ * effect below keys off that identity, so a no-op action must never allocate a
+ * new config, or it would write to disk and reload the widget for nothing.
+ *
  * Exported for tests ONLY. Every screen goes through the context.
  *
  * It is exported because it was the last code in this repo that writes user
@@ -264,9 +265,8 @@ export function LauncherStoreProvider({ children }: { children: ReactNode }) {
   // async, no loading flag, no empty-list flash — same as `LauncherStore.init`.
   const [config, dispatch] = useReducer(reduce, undefined, loadConfig);
 
-  // What is already on disk. Starts as the value we just read, so mounting
-  // never writes anything back.
-  // Normally the loaded config IS what is on disk, so mounting writes nothing.
+  // What is already on disk. Normally the loaded config IS what is on disk, so
+  // mounting writes nothing.
   // The exception is a config that had to be upgraded during load (quotes
   // synthesized from the bundle): that version exists only here until it is
   // written, and the native relay reads the shared container, not this.

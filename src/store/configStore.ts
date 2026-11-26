@@ -125,21 +125,6 @@ export function consumeQuotesUpgrade(): boolean {
 }
 
 /**
- * Resilient like `decodeTheme`, and for the same reason: a config written
- * before quotes existed has no `quotes` key at all, and must upgrade in place
- * rather than reset.
- *
- * An EMPTY `items` is treated as "never seeded" and refilled from the bundle,
- * not as "the user deleted every line". Deleting the last phrase is what the
- * `enabled` switch is for, and silently showing nothing would look like a bug.
- *
- * `language` is a PARAMETER and is never written into the result. `quotes` no
- * longer carries a language at all: `config.language` is the only copy in
- * memory. It still has to be passed in, because it is what selects the bundle
- * an empty `items` is refilled from, and reading it out of `value` here would
- * reintroduce exactly the second source of truth this removed.
- */
-/**
  * Accepts BOTH wire shapes, which is the whole migration: a bare string is a
  * line with no author, an object carries one. Returns an array so a malformed
  * entry can be dropped inside a flatMap without a null to filter afterwards.
@@ -162,6 +147,21 @@ function decodeQuote(value: unknown): Quote[] {
   return [author === '' ? { text } : { text, author }];
 }
 
+/**
+ * Resilient like `decodeTheme`, and for the same reason: a config written
+ * before quotes existed has no `quotes` key at all, and must upgrade in place
+ * rather than reset.
+ *
+ * An EMPTY `items` is treated as "never seeded" and refilled from the bundle,
+ * not as "the user deleted every line". Deleting the last phrase is what the
+ * `enabled` switch is for, and silently showing nothing would look like a bug.
+ *
+ * `language` is a PARAMETER and is never written into the result. `quotes` no
+ * longer carries a language at all: `config.language` is the only copy in
+ * memory. It still has to be passed in, because it is what selects the bundle
+ * an empty `items` is refilled from, and reading it out of `value` here would
+ * reintroduce exactly the second source of truth this removed.
+ */
 function decodeQuotes(value: unknown, language: AppLanguage): Quotes {
   if (!isRecord(value)) {
     didSynthesizeQuotes = true;

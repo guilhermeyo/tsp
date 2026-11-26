@@ -35,22 +35,6 @@ import UIKit
 /// file `src/domain/quotes.ts` imports, copied into the app bundle by the app
 /// target's Resources phase.
 enum QuoteScreen {
-
-  /// A SECOND key in the same suite, and this file is its only writer.
-  ///
-  /// The exact mirror of `launcher_config`, whose only writer is the app's
-  /// TypeScript side and which this file only ever reads. Counting inside that
-  /// blob would make Swift a writer of the payload holding every app the user
-  /// added, and a backgrounding can land in the middle of a JS save: last
-  /// writer wins on the whole payload, so an increment could cost the user
-  /// their list. The widget's `weather_cache` established the same separation
-  /// for the same reason.
-  ///
-  /// Duplicated in `modules/launcher-native/ios/LauncherNativeModule.swift`,
-  /// which reads it for the Phrases screen. Two copies of a string with
-  /// nothing enforcing agreement; a drift shows up as counters frozen at zero
-  /// with no error anywhere.
-
   /// Holds the handoff while a finger is on the cover. See `RelayGate` for the
   /// rule and `scripts/test-relay-gate` for what it is required to do.
   private static let gate = RelayGate()
@@ -96,12 +80,6 @@ enum QuoteScreen {
   /// with no frame wait at all: the cover has been on screen since before the
   /// app was even foregrounded.
   private static var isComposited = false
-
-  /// True once THIS process has drawn a line of its own.
-  ///
-  /// The only thing that tells a genuinely cold relay -- where the image iOS
-  /// is replaying was painted by a process that no longer exists -- from a warm
-  /// one whose cover merely happened to be dismissed. See `restoreOrRoll`.
 
   /// Called once, when the scene connects, so the background callout does not
   /// need to reach back into the scene delegate.
@@ -867,7 +845,6 @@ enum QuoteScreen {
     root.addGestureRecognizer(drag)
   }
 
-
   /// The user chose THIS app over the one the row pointed at.
   ///
   /// `dismiss` alone is not enough and that is not obvious: it refuses to do
@@ -940,8 +917,6 @@ enum QuoteScreen {
 
   // MARK: - Taking the line with you
 
-
-
   fileprivate static func copyCard() {
     guard let phrase = cardPhrase else { return }
     UIPasteboard.general.string = CoverChrome.cardText(phrase)
@@ -976,8 +951,6 @@ enum QuoteScreen {
   /// again, and the count label, so the copy confirmation has somewhere to go.
   private static var cardPhrase: QuoteCatalog.Quote?
   private static weak var tallyLabel: UILabel?
-
-
 
   /// Where the failure alert should be presented from. The cover is normally
   /// gone by then (`dismissForFailure`), so this is the app's own root; the
@@ -1195,6 +1168,15 @@ enum QuoteScreen {
     countDown(seconds, token: token)
   }
 
+  /// How long after the app becomes active before a touch is actually
+  /// delivered to it. Measured, not guessed: `docs/native-notes.md`, "The dead
+  /// 420 milliseconds".
+  ///
+  /// Without it the chosen duration is partly spent on a picture the user
+  /// cannot touch, and the number in the Phrases screen stops meaning what it
+  /// says.
+  private static let touchSettleDelay: TimeInterval = 0.25
+
   /// Starts the hold only once the app is ACTIVE, which is the difference
   /// between a duration you can touch and one you can only watch.
   ///
@@ -1208,15 +1190,6 @@ enum QuoteScreen {
   /// The number in the Phrases screen is therefore seconds of LIVE cover, which
   /// is what it always claimed to be and what the header of this file says the
   /// frame wait exists to guarantee.
-  /// How long after the app becomes active before a touch is actually
-  /// delivered to it. Measured, not guessed: `docs/native-notes.md`, "The dead
-  /// 420 milliseconds".
-  ///
-  /// Without it the chosen duration is partly spent on a picture the user
-  /// cannot touch, and the number in the Phrases screen stops meaning what it
-  /// says.
-  private static let touchSettleDelay: TimeInterval = 0.25
-
   private static func countDown(_ seconds: TimeInterval, token: Int) {
     // The host window's own scene, because that is the transition the touch
     // settle was measured against. `applicationState` only for a cover with no
@@ -1266,15 +1239,6 @@ enum QuoteScreen {
 
   private static var activationWaiter: NSObjectProtocol?
 
-  /// The cover itself, listening for a finger.
-  ///
-  /// Raw touch callbacks rather than a `UILongPressGestureRecognizer` with a
-  /// zero minimum duration: a recognizer has to decide it has recognised
-  /// something, and on the instant path there is no time to spare for that.
-  /// `touchesBegan` arrives with the event.
-  ///
-  /// Nothing in `fill` takes touches (labels and stacks do not by default), so
-  /// every touch on the cover reaches this.
   /// The cover's own window, listening at the lowest level UIKit offers.
   ///
   /// `CoverView` covers the ordinary case and misses two. A touch that
@@ -1330,6 +1294,15 @@ enum QuoteScreen {
     }
   }
 
+  /// The cover itself, listening for a finger.
+  ///
+  /// Raw touch callbacks rather than a `UILongPressGestureRecognizer` with a
+  /// zero minimum duration: a recognizer has to decide it has recognised
+  /// something, and on the instant path there is no time to spare for that.
+  /// `touchesBegan` arrives with the event.
+  ///
+  /// Nothing in `fill` takes touches (labels and stacks do not by default), so
+  /// every touch on the cover reaches this.
   private final class CoverView: UIView {
     /// The window resizes its root view for us, but the shade copy in `show`
     /// relies on this and a rotation should never leave a dead strip that eats
@@ -1482,7 +1455,4 @@ enum QuoteScreen {
       true
     }
   }
-
-  // MARK: - Type
-
 }

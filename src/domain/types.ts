@@ -67,16 +67,6 @@ export interface Theme {
 }
 
 /**
- * The interstitial shown while the relay hands off to the target app.
- *
- * `items` is the RESOLVED list, not a language plus a diff. The native relay in
- * AppDelegate.swift picks a line from it before React Native exists, and the
- * cheapest thing to do there is read an array of strings out of the shared
- * config. Keeping the bundled catalog out of Swift is what lets that side stay
- * a dozen lines. The app owns resolution: it seeds `items` on first run and
- * rewrites it when the language changes, preserving anything the user added.
- */
-/**
  * One line, and optionally who said it.
  *
  * ON THE WIRE this is a bare STRING when there is no author, and an object only
@@ -92,6 +82,16 @@ export interface Quote {
   author?: string;
 }
 
+/**
+ * The interstitial shown while the relay hands off to the target app.
+ *
+ * `items` is the RESOLVED list, not a language plus a diff. The native relay in
+ * QuoteCatalog.swift picks a line from it before React Native exists, and the
+ * cheapest thing to do there is read an array of strings out of the shared
+ * config. The app owns resolution: it seeds `items` on first run and rewrites
+ * it when the language changes, preserving anything the user added. Swift
+ * reads the bundled catalog only while nothing has been written yet.
+ */
 export interface Quotes {
   /** Off means the relay opens the target immediately, as it did before. */
   enabled: boolean;
