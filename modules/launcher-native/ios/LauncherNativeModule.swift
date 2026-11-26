@@ -33,7 +33,7 @@ private let quoteStatsKey = "quote_stats"
 /// forever and never reflect anything the user does in the app. That is a
 /// signing-tier symptom (the entitlement missing from this build, or a stale
 /// provisioning profile), and no runtime check here can tell you which — the
-/// suite is nil either way. If the widget looks frozen on the default five
+/// suite is nil either way. If the widget looks frozen on the four default
 /// rows, suspect signing before suspecting this file.
 private func sharedDefaults() -> UserDefaults {
   UserDefaults(suiteName: appGroupId) ?? .standard
