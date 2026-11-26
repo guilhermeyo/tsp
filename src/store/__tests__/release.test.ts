@@ -176,6 +176,24 @@ describe('the app Info.plist', () => {
   });
 });
 
+describe('the relay scheme', () => {
+  /**
+   * The native suite checks that the widget and the app's parser agree, and
+   * this file pins Info.plist. Renaming both Swift constants together would
+   * pass both and send every widget tap to a scheme nothing registers, so the
+   * four copies are compared here, against the one iOS reads.
+   */
+  it('is the same in the widget, the parser, app.json and Info.plist', () => {
+    const swiftScheme = (path: string): string | undefined =>
+      /static let scheme = "([^"]*)"/.exec(source(path))?.[1];
+    const registered = plistArray(appPlist, 'CFBundleURLSchemes');
+    expect(registered).toHaveLength(1);
+    expect(swiftScheme('ios/SimplePhone/RelayRoute.swift')).toBe(registered[0]);
+    expect(swiftScheme('ios/SimplePhoneWidget/DeepLink.swift')).toBe(registered[0]);
+    expect((JSON.parse(source('app.json')) as { expo: { scheme: string } }).expo.scheme).toBe(registered[0]);
+  });
+});
+
 describe('widget identity', () => {
   /**
    * WidgetKit stores the kind for every widget already placed. Renaming one
