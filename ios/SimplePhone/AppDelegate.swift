@@ -16,11 +16,12 @@ import WidgetKit
 /// such tax: `onOpenURL` fires almost immediately. The port made the flash
 /// worse, and this puts it back.
 ///
-/// Both entry points are covered here, and JavaScript no longer opens anything,
-/// so there is exactly one opener and no way to fire twice:
-///   - cold launch: the URL arrives in `launchOptions`
-///   - already running: `application(_:open:options:)`
-private enum Relay {
+/// Both entry points call it from `SceneDelegate`, and JavaScript no longer
+/// opens anything, so there is exactly one opener:
+///   - cold launch: the URL arrives in `scene(_:willConnectTo:options:)`
+///   - already running: `scene(_:openURLContexts:)`
+/// The same tap delivered twice is one relay; see `RelayDelivery`.
+enum Relay {
   static let scheme = "simplephonern"
   static let host = "open"
   static let queryKey = "u"
@@ -56,8 +57,8 @@ private enum Relay {
     let hold = QuoteScreen.cover(in: window)
 
     // The OPEN is what waits a runloop turn: this also runs during
-    // `didFinishLaunchingWithOptions`, where opening synchronously is too early
-    // for LaunchServices.
+    // `scene(_:willConnectTo:options:)`, where opening synchronously is too
+    // early for LaunchServices.
     DispatchQueue.main.async {
       // "Instant" means the moment the cover is actually on screen, not zero.
       // On a warm relay the cover has been up since the last backgrounding, so
@@ -134,12 +135,23 @@ private enum Relay {
   }
 }
 
+/// The process, not the screen. Under the scene lifecycle UIKit hands the
+/// window, URLs and foreground/background to `SceneDelegate`, and stops calling
+/// this class's own URL and lifecycle methods. What stays is what exists once
+/// per process: the React Native factory, the Expo subscribers that hang off
+/// `ExpoAppDelegate`, and the Linking path every non-relay URL still takes.
 @main
 class AppDelegate: ExpoAppDelegate {
+  /// Owned by `SceneDelegate`, mirrored here because expo-system-ui and
+  /// reanimated's keyboard observer read `UIApplication.delegate.window`.
   var window: UIWindow?
 
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
+
+  /// Kept for `startReactNative`. A launch URL is no longer in here: it arrives
+  /// on the scene instead.
+  private var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
 
   public override func application(
     _ application: UIApplication,
@@ -151,93 +163,39 @@ class AppDelegate: ExpoAppDelegate {
 
     reactNativeDelegate = delegate
     reactNativeFactory = factory
-
-#if os(iOS) || os(tvOS)
-    window = UIWindow(frame: UIScreen.main.bounds)
-    QuoteScreen.attach(hostWindow: window)
-
-    // Cold launch FROM a widget tap. `application(_:open:options:)` is not
-    // called in this case -- the URL rides in launchOptions -- so the relay has
-    // to be read here or the target never opens on a cold start.
-    //
-    // BEFORE `startReactNative`, deliberately. Window level is what decides
-    // z-order, so both orders composite correctly, but starting React Native
-    // can spin nested runloop turns in a Debug build (Metro fetch, the dev
-    // loading view, LogBox) and each of those is a chance to commit a frame.
-    // Covering first closes that gap for free.
-    if let url = launchOptions?[.url] as? URL {
-      Relay.handle(url, window: window)
-    }
-
-    factory.startReactNative(
-      withModuleName: "main",
-      in: window,
-      launchOptions: launchOptions)
-#endif
-
-    // The cover has to come down when the user comes BACK, otherwise a stale
-    // line sits over the app list. Foregrounding is the right moment: it covers
-    // returning from the target app, and it also covers the case where the
-    // target never opened. `dismiss` is a no-op while a relay is in flight.
-    NotificationCenter.default.addObserver(
-      forName: UIApplication.didBecomeActiveNotification,
-      object: nil,
-      queue: .main
-    ) { _ in
-      // Not `dismiss` any more: a return that follows a handoff keeps the line
-      // on screen so a phrase nobody got to read is not simply lost.
-      QuoteScreen.activate()
-    }
-
-    // The other half of the fix, and the half no overlay can do on its own.
-    //
-    // UIKit takes a snapshot of the UI once this callout returns, and iOS
-    // REPLAYS that image for the whole open animation the next time the app is
-    // foregrounded -- before `application(_:open:options:)`, before any of our
-    // code. Whatever was on screen at the last backgrounding is therefore what
-    // the user watches during the next widget tap. Putting the cover up here
-    // makes the snapshot the phrase instead of the app list.
-    //
-    // No animation is started, per QA1838: the snapshot is taken immediately
-    // and would catch a half-finished one.
-    NotificationCenter.default.addObserver(
-      forName: UIApplication.didEnterBackgroundNotification,
-      object: nil,
-      queue: .main
-    ) { _ in
-      // Leaving IS the successful end of a relay. Released here rather than at
-      // the `open` call so the guard covers the handoff itself.
-      QuoteScreen.endRelay()
-      QuoteScreen.cover(forSnapshot: true)
-    }
+    self.launchOptions = launchOptions
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  // Linking API
-  public override func application(
-    _ app: UIApplication,
-    open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-  ) -> Bool {
-    // Ours: open the target now and return WITHOUT forwarding to
-    // RCTLinkingManager. Forwarding would hand the same URL to JavaScript,
-    // which would open the target a second time.
-    if Relay.handle(url, window: window) {
-      return true
-    }
-
-    return super.application(app, open: url, options: options) || RCTLinkingManager.application(app, open: url, options: options)
+  /// Called by `SceneDelegate` once there is a window, which under the scene
+  /// lifecycle is the earliest one can exist. `extra` carries what UIKit used
+  /// to put in launchOptions and now delivers to the scene.
+  func startReactNative(in window: UIWindow, adding extra: [UIApplication.LaunchOptionsKey: Any]) {
+    let options = (launchOptions ?? [:]).merging(extra) { _, scene in scene }
+    reactNativeFactory?.startReactNative(
+      withModuleName: "main",
+      in: window,
+      launchOptions: options.isEmpty ? nil : options)
   }
 
-  // Universal Links
-  public override func application(
-    _ application: UIApplication,
-    continue userActivity: NSUserActivity,
-    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
-  ) -> Bool {
-    let result = RCTLinkingManager.application(application, continue: userActivity, restorationHandler: restorationHandler)
-    return super.application(application, continue: userActivity, restorationHandler: restorationHandler) || result
+  /// A URL that is not a relay, taking the path `application(_:open:options:)`
+  /// took before scenes: the Expo subscribers first (expo-linking keeps the
+  /// initial URL Expo Router reads, and posts its url event), then React
+  /// Native's Linking. A relay URL never gets here.
+  @discardableResult
+  func forwardToLinking(_ url: URL, options: [UIApplication.OpenURLOptionsKey: Any]) -> Bool {
+    super.application(UIApplication.shared, open: url, options: options)
+      || RCTLinkingManager.application(UIApplication.shared, open: url, options: options)
+  }
+
+  /// Handoff, Spotlight and universal links, by the same route as before.
+  @discardableResult
+  func forwardToLinking(_ userActivity: NSUserActivity) -> Bool {
+    let result = RCTLinkingManager.application(
+      UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+    return super.application(
+      UIApplication.shared, continue: userActivity, restorationHandler: { _ in }) || result
   }
 }
 

@@ -11,10 +11,9 @@ import UIKit
 /// the one thing this exists to hide. They degrade to a plain themed screen
 /// instead. `cover(in:)` has no failure return for that reason.
 ///
-/// UIKit, not SwiftUI and certainly not React Native. This runs inside
-/// `application(_:open:options:)` and inside `didFinishLaunchingWithOptions`,
-/// which on a cold launch is BEFORE React Native has a bridge, let alone a
-/// rendered view. A UIWindow put up here paints immediately, over the launch
+/// UIKit, not SwiftUI and certainly not React Native. This runs inside the
+/// scene's URL callouts (`SceneDelegate`), which on a cold launch is BEFORE
+/// React Native has a bridge, let alone a rendered view. A UIWindow put up here paints immediately, over the launch
 /// image. Anything on the JS side would appear only after Hermes, the bundle
 /// and Expo Router were done, by which point the target app is already opening
 /// and the phrase would flash in behind it, or not at all.
@@ -24,7 +23,7 @@ import UIKit
 /// the last backgrounding, for the whole open animation, before any of this
 /// code runs. If the app was last backgrounded showing the list, that is what
 /// the user watches during the relay no matter how fast the cover goes up. So
-/// the cover also goes up on `didEnterBackground`, which makes the snapshot
+/// the cover also goes up on `sceneDidEnterBackground`, which makes the snapshot
 /// itself the phrase. Accepted side effect: the app-switcher card and a plain
 /// icon launch show a phrase too. iOS gives no way to know at snapshot time
 /// which path the next foreground will take.
@@ -61,7 +60,7 @@ enum QuoteScreen {
   /// whatever React Native puts on screen while it finishes booting.
   private static var window: UIWindow?
 
-  /// The app's own window. Weak: it is owned by the app delegate.
+  /// The app's own window. Weak: it is owned by the scene delegate.
   private static weak var hostWindow: UIWindow?
 
   /// A second, identical copy of the cover, added as a plain subview of the
@@ -69,7 +68,7 @@ enum QuoteScreen {
   ///
   /// Belt and braces for the snapshot. QA1838 describes hiding sensitive
   /// content by changing VIEWS in the existing window; whether a separate
-  /// UIWindow raised during `didEnterBackground` always makes it into the
+  /// UIWindow raised during `sceneDidEnterBackground` always makes it into the
   /// snapshot is not documented. If it does, this is invisible underneath and
   /// costs nothing. If it does not, the snapshot is still the phrase instead of
   /// the list.
@@ -78,7 +77,7 @@ enum QuoteScreen {
   /// True from the moment a relay URL is recognised until the app has actually
   /// LEFT (or the open has failed).
   ///
-  /// Load-bearing: `didBecomeActiveNotification` fires on the app's own launch
+  /// Load-bearing: `sceneDidBecomeActive` fires on the app's own launch
   /// and again on the foregrounding that precedes the relay, not only when the
   /// user comes back, so the dismiss observer would otherwise tear the cover
   /// down in the same runloop it appeared. Set synchronously, before any
@@ -102,8 +101,8 @@ enum QuoteScreen {
   /// is replaying was painted by a process that no longer exists -- from a warm
   /// one whose cover merely happened to be dismissed. See `restoreOrRoll`.
 
-  /// Called once, at launch, so the background observer does not need to reach
-  /// back into the app delegate.
+  /// Called once, when the scene connects, so the background callout does not
+  /// need to reach back into the scene delegate.
   static func attach(hostWindow window: UIWindow?) {
     hostWindow = window
     listenForTouches(on: window)
@@ -352,7 +351,7 @@ enum QuoteScreen {
   /// Puts the cover up and returns how long to hold before opening the target.
   ///
   /// Not optional, and it cannot fail. Called for every relay, and also from
-  /// `didEnterBackground` with `forSnapshot: true` so the system snapshot
+  /// `sceneDidEnterBackground` with `forSnapshot: true` so the system snapshot
   /// carries the phrase.
   ///
   /// BACKGROUNDING IS THE ONE ROLL POINT, and that asymmetry is the whole of
@@ -602,7 +601,7 @@ enum QuoteScreen {
     // Bouncing keeps working for as long as the user keeps bouncing, and the
     // two minute window still ends it once they settle into the other app.
     //
-    // The ORDER is the part that took an audit to see. `didEnterBackground`
+    // The ORDER is the part that took an audit to see. `sceneDidEnterBackground`
     // reads `pendingReturn.isPending` to decide whether the exit keeps this
     // line or rolls a new one, and the open's completion is asynchronous: on a
     // target that cold-starts slowly the backgrounding won that race, painted a
@@ -982,10 +981,10 @@ enum QuoteScreen {
     if let scene = windowScene(preferring: appWindow) {
       overlay = CoverWindow(windowScene: scene)
     } else {
-      // No scene yet. This app has no `UIApplicationSceneManifest`, so it runs
-      // the legacy app-delegate lifecycle and this initialiser is valid -- it
-      // is the same one the app's own window uses in AppDelegate. Never return
-      // without a cover just because the scene set was not populated yet.
+      // Unreachable in practice: `SceneDelegate` creates the host window on
+      // its scene before anything can ask for a cover. Kept only so this never
+      // returns without building one; under the scene lifecycle a window with
+      // no scene is not put on screen, so do not rely on this branch.
       overlay = CoverWindow(frame: UIScreen.main.bounds)
     }
     // Above the app's own window (.normal, 0) and above React Native's debug
@@ -1048,7 +1047,7 @@ enum QuoteScreen {
   /// shade to the host window. This only touches the two containers `fill`
   /// painted.
   ///
-  /// Synchronous, and flushed inside the `didEnterBackground` callout, for the
+  /// Synchronous, and flushed inside the `sceneDidEnterBackground` callout, for the
   /// same reason `show` flushes: iOS snapshots as soon as that callout returns.
   /// An uncommitted repaint would put the OLD line in the snapshot while the
   /// next foreground came back to the new one -- which is precisely the
@@ -1184,7 +1183,7 @@ enum QuoteScreen {
   ///
   /// A warm relay arrives during the open animation, and for the whole of that
   /// animation iOS is replaying a snapshot image while the app is not
-  /// interactive. `application(_:open:options:)` runs inside that window, so
+  /// interactive. `scene(_:openURLContexts:)` runs inside that window, so
   /// counting from there spent the user's 0.8 seconds on a picture: by the time
   /// a finger could be delivered anywhere, the target had been asked to open.
   /// The phrase looked right and the hold was unreachable.
@@ -1202,7 +1201,13 @@ enum QuoteScreen {
   private static let touchSettleDelay: TimeInterval = 0.25
 
   private static func countDown(_ seconds: TimeInterval, token: Int) {
-    guard UIApplication.shared.applicationState != .active else {
+    // The host window's own scene, because that is the transition the touch
+    // settle was measured against. `applicationState` only for a cover with no
+    // host, which `SceneDelegate` never builds.
+    let scene = hostWindow?.windowScene
+    let isActive = scene.map { $0.activationState == .foregroundActive }
+      ?? (UIApplication.shared.applicationState == .active)
+    guard !isActive else {
       startCountdown(seconds, of: seconds, token: token)
       DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { gate.durationElapsed(token) }
       return
@@ -1211,9 +1216,13 @@ enum QuoteScreen {
     if let waiter = activationWaiter {
       NotificationCenter.default.removeObserver(waiter)
     }
+    // The scene's notification, not `UIApplication.didBecomeActiveNotification`:
+    // Apple documents the app-level one for the background transition under
+    // scenes but not for this one, and a waiter that never fires costs the
+    // three-second net below on every warm relay.
     activationWaiter = NotificationCenter.default.addObserver(
-      forName: UIApplication.didBecomeActiveNotification,
-      object: nil,
+      forName: UIScene.didActivateNotification,
+      object: scene,
       queue: .main
     ) { _ in
       if let waiter = activationWaiter {
