@@ -10,11 +10,11 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.guilherme44.simple-phone-rn",
-      "appleTeamId": "2L3TMGME4A",
+      "appleTeamId": "QLS3CMFZ92",
       "supportsTablet": false,
       "entitlements": {
         "com.apple.security.application-groups": [
-          "group.com.guilherme44.simple-phone"
+          "group.com.guilherme44.simple-phone-rn"
         ]
       }
     },

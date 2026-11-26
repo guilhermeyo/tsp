@@ -7,7 +7,7 @@ import UIKit
 // extension is a separate binary and does not link the app's Expo modules) and
 // in the TypeScript store. If any of the three copies drifts by a single byte,
 // the app and the widget quietly stop seeing the same data.
-private let appGroupId = "group.com.guilherme44.simple-phone"
+private let appGroupId = "group.com.guilherme44.simple-phone-rn"
 private let configKey = "launcher_config"
 
 // The phrase counters. Written ONLY by ios/SimplePhone/QuoteScreen.swift, where

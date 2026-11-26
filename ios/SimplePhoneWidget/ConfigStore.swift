@@ -2,7 +2,7 @@ import Foundation
 import WidgetKit
 
 enum AppGroup {
-    static let id = "group.com.guilherme44.simple-phone"
+    static let id = "group.com.guilherme44.simple-phone-rn"
 }
 
 /// Single source of truth for the launcher config.

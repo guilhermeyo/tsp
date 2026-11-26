@@ -11,7 +11,7 @@ import Foundation
 /// `quote_stats` is the mirror image: written only here, read by the module
 /// that feeds the Phrases screen.
 enum QuoteCatalog {
-  private static let appGroupId = "group.com.guilherme44.simple-phone"
+  private static let appGroupId = "group.com.guilherme44.simple-phone-rn"
   private static let configKey = "launcher_config"
 
   /// A SECOND key in the same suite, and this file is its only writer.
