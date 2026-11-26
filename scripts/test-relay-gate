@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Runs the RelayGate cases against the real source file the app compiles.
+# Runs the relay's cases against the real source files the app and the widget
+# compile: the gate, the return rules, and the route from a widget link to the
+# target it opens, with the widget's own encoder on the other end.
 #
 # Not part of `npm test`: that suite is jest-expo and cannot load Swift. This is
 # the native half's only executable test, so run it by hand when touching the
@@ -13,6 +15,9 @@ trap 'rm -rf "$out"' EXIT
 swiftc -O \
   "$root/ios/SimplePhone/RelayGate.swift" \
   "$root/ios/SimplePhone/RelayReturn.swift" \
+  "$root/ios/SimplePhone/RelayRoute.swift" \
+  "$root/ios/SimplePhoneWidget/DeepLink.swift" \
+  "$root/ios/SimplePhoneWidget/LauncherApp.swift" \
   "$root/scripts/relay-gate-tests.swift" \
   -o "$out/relay-gate-tests"
 

@@ -13,6 +13,7 @@
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
 		AA11748422D0307B40044C1DB /* QuoteScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11748412D0307B40044C1DA /* QuoteScreen.swift */; };
 		AA11748442D0307B40044C1DD /* RelayGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11748432D0307B40044C1DC /* RelayGate.swift */; };
+		AA117484E2D0307B40044C1E7 /* RelayRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA117484D2D0307B40044C1E6 /* RelayRoute.swift */; };
 		AA11748462D0307B40044C1DF /* RelayReturn.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11748452D0307B40044C1DE /* RelayReturn.swift */; };
 		AA11748482D0307B40044C1E1 /* QuoteCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11748472D0307B40044C1E0 /* QuoteCatalog.swift */; };
 		AA117484A2D0307B40044C1E3 /* CoverChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11748492D0307B40044C1E2 /* CoverChrome.swift */; };
@@ -58,6 +59,7 @@
 		7E2FC156FC87EBFB33C2B91A /* Pods-SimplePhone.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SimplePhone.release.xcconfig"; path = "Target Support Files/Pods-SimplePhone/Pods-SimplePhone.release.xcconfig"; sourceTree = "<group>"; };
 		AA11748412D0307B40044C1DA /* QuoteScreen.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = QuoteScreen.swift; path = SimplePhone/QuoteScreen.swift; sourceTree = "<group>"; };
 		AA11748432D0307B40044C1DC /* RelayGate.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = RelayGate.swift; path = SimplePhone/RelayGate.swift; sourceTree = "<group>"; };
+		AA117484D2D0307B40044C1E6 /* RelayRoute.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = RelayRoute.swift; path = SimplePhone/RelayRoute.swift; sourceTree = "<group>"; };
 		AA11748452D0307B40044C1DE /* RelayReturn.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = RelayReturn.swift; path = SimplePhone/RelayReturn.swift; sourceTree = "<group>"; };
 		AA11748472D0307B40044C1E0 /* QuoteCatalog.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = QuoteCatalog.swift; path = SimplePhone/QuoteCatalog.swift; sourceTree = "<group>"; };
 		AA11748492D0307B40044C1E2 /* CoverChrome.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = CoverChrome.swift; path = SimplePhone/CoverChrome.swift; sourceTree = "<group>"; };
@@ -130,6 +132,7 @@
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
 				AA11748412D0307B40044C1DA /* QuoteScreen.swift */,
 				AA11748432D0307B40044C1DC /* RelayGate.swift */,
+				AA117484D2D0307B40044C1E6 /* RelayRoute.swift */,
 				AA11748452D0307B40044C1DE /* RelayReturn.swift */,
 				AA11748472D0307B40044C1E0 /* QuoteCatalog.swift */,
 				AA11748492D0307B40044C1E2 /* CoverChrome.swift */,
@@ -484,6 +487,7 @@
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
 				AA11748422D0307B40044C1DB /* QuoteScreen.swift in Sources */,
 				AA11748442D0307B40044C1DD /* RelayGate.swift in Sources */,
+				AA117484E2D0307B40044C1E7 /* RelayRoute.swift in Sources */,
 				AA11748462D0307B40044C1DF /* RelayReturn.swift in Sources */,
 				AA11748482D0307B40044C1E1 /* QuoteCatalog.swift in Sources */,
 				AA117484A2D0307B40044C1E3 /* CoverChrome.swift in Sources */,

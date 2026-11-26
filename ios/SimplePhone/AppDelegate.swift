@@ -22,35 +22,17 @@ import WidgetKit
 ///   - already running: `scene(_:openURLContexts:)`
 /// The same tap delivered twice is one relay; see `RelayDelivery`.
 enum Relay {
-  static let scheme = "simplephonern"
-  static let host = "open"
-  static let queryKey = "u"
-
-  /// The target exactly as the widget encoded it, before it is parsed as a
-  /// URL. Twin of `DeepLink.target(from:)` in the widget. Parses the RAW url:
-  /// the payload is percent-encoded and carries its own query, so anything
-  /// that decodes twice or splits on `&` mangles it.
-  static func payload(from url: URL) -> String? {
-    guard url.scheme == scheme,
-          url.host == host,
-          let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-          let raw = components.queryItems?.first(where: { $0.name == queryKey })?.value
-    else { return nil }
-    return raw
-  }
-
   /// Returns true when `url` was ours, whether or not the target opened.
   ///
-  /// A relay for a target the widget could not have linked is NOT ours: it
-  /// goes on to JavaScript like any other URL, where it opens nothing. See
-  /// `RelayAllowance`.
+  /// Whether it is ours is decided in `RelayRoute`, Foundation only and tested,
+  /// and nowhere else: this only acts on the answer. A relay for a target the
+  /// widget could not have linked is NOT ours: it goes on to JavaScript like
+  /// any other URL, where it opens nothing.
   @discardableResult
   static func handle(_ url: URL, window: UIWindow?) -> Bool {
-    guard let payload = payload(from: url),
-          let target = URL(string: payload),
-          RelayAllowance.permits(payload, configured: QuoteCatalog.configuredTargets(),
-                                 ownScheme: scheme)
+    guard let decision = RelayRoute.decide(url, configured: QuoteCatalog.configuredTargets())
     else { return false }
+    let target = decision.target
 
     // BOTH of these are synchronous, before any main-queue hop, and that is the
     // point. `beginRelay` closes the window in which a `didBecomeActive` could

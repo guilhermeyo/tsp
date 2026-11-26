@@ -187,7 +187,7 @@ describe('BundledDefaults.swift', () => {
  */
 describe('RelayAllowance.bundled', () => {
   const swift = readFileSync(
-    join(__dirname, '..', '..', '..', 'ios', 'SimplePhone', 'RelayReturn.swift'),
+    join(__dirname, '..', '..', '..', 'ios', 'SimplePhone', 'RelayRoute.swift'),
     'utf8'
   );
   const block = /static let bundled: Set<String> = \[([\s\S]*?)\]/.exec(swift)?.[1] ?? '';

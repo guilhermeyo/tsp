@@ -34,8 +34,9 @@ ios/                      the Xcode project. TWO TARGETS. COMMITTED. SOURCE.
                           SceneDelegate (the window, every URL and the two lifecycle
                           moments the cover needs), QuoteScreen (when the cover
                           exists), CoverChrome (what it looks like), QuoteCatalog
-                          (phrases and tallies), RelayGate and RelayReturn (the two
-                          pure rules, Foundation only, the only tested Swift here).
+                          (phrases and tallies), and RelayGate, RelayReturn and
+                          RelayRoute (the pure rules, Foundation only, the only
+                          tested Swift here, with the widget's DeepLink).
   SimplePhoneWidget/      Swift for the WidgetKit extension.
 modules/launcher-native/  Swift for the local Expo module.          COMMITTED. SOURCE.
 src/                      the React Native app. TypeScript, strict.
@@ -182,25 +183,27 @@ the free-team build".
 Not `simplephone`. The old native Swift app owns that one and may still be installed on the same
 device. Two apps registering the same scheme means iOS picks a winner arbitrarily.
 
-Widget rows link to `simplephonern://open?u=<encoded target>`. The scheme string lives in FIVE
+Widget rows link to `simplephonern://open?u=<encoded target>`. The scheme string lives in FOUR
 places that must agree, and only one of them decides whether a tap opens anything:
 
 | Where | Role |
 | --- | --- |
-| `ios/SimplePhone/AppDelegate.swift`, `Relay.scheme` | **the running parser.** `SceneDelegate.swift` hands it every URL, natively and before React Native |
+| `ios/SimplePhone/RelayRoute.swift`, `RelayRoute.scheme` | **the running parser.** `SceneDelegate.swift` hands every URL to `Relay.handle`, natively and before React Native, and `Relay.handle` only acts on `RelayRoute.decide` |
 | `ios/SimplePhone/Info.plist`, `CFBundleURLTypes` | what the app registers with iOS |
 | `ios/SimplePhoneWidget/DeepLink.swift` | what the widget rows link to |
 | `app.json`, `expo.scheme` | feeds Expo Router |
-| `src/domain/deepLink.ts` | the JS mirror |
 
-`parseTarget` and `DeepLink.target(from:)` currently have no callers: the relay moved into
-`AppDelegate` and both parsers stayed behind. The tested parser is therefore NOT the running parser
-— a divergence to close before trusting `deepLink.test.ts` as coverage of the relay.
+The tested parser IS the running parser. `./scripts/test-relay-gate` compiles `RelayRoute.swift`
+together with the widget's own `DeepLink.swift` and `LauncherApp.swift`, builds real widget links
+for rows chosen to break the encoding, and checks that `decide` opens each one as the stored string
+or not at all. That is why all three files, like `RelayGate.swift` and `RelayReturn.swift`, may
+import only Foundation. The old JS mirror (`src/domain/deepLink.ts`) and the widget's unused
+`DeepLink.target(from:)` had no callers and are gone.
 
 ### The relay opens only what the widget could link
 
 Any web page or app can send `simplephonern://open?u=<anything>`. `RelayAllowance` in
-`ios/SimplePhone/RelayReturn.swift` honours `u` only when it is, as an exact string, one of the
+`ios/SimplePhone/RelayRoute.swift` honours `u` only when it is, as an exact string, one of the
 stored rows' `urlString` or one of the widget's bundled fallback rows, and never when it is this
 app's own scheme. Anything else is not a relay: it goes on to Expo Router, lands on
 `src/app/open.tsx`, and the app just opens.
@@ -258,6 +261,9 @@ They look like bugs. They are faithful ports of deliberate behavior:
 - `Timeline(policy: .never)` with no time-based refresh.
 - Two rendering paths in `WidgetViews.swift` (`Link` does not work in `systemSmall`).
 - Delete has no confirmation, on either of the two delete paths.
+- A widget row tapped in the seconds after it was edited or deleted, while the widget still draws
+  the old row, opens TSP rather than the old target. The relay checks the list as it is now; see
+  `RelayAllowance`. Do not loosen the comparison to fix it.
 - The Appearance screen has no Done button. Every edit commits live; swipe-down is the exit.
 - "Choose from catalog" prefills the form only. It never adds or saves anything.
 - Empty-state text uses the theme's font family but not the theme's size.
@@ -317,14 +323,13 @@ places where being wrong is SILENT rather than loud:
 | --- | --- |
 | `configStore` decoder | every app the user added, with no error |
 | `switchLanguageItems` | every phrase the user wrote, with no undo |
-| `parseTarget` | a widget tap opening nothing, or the wrong thing |
 | `parseQuoteCounts` | a settings screen crashing on a stale blob |
 | App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero |
 | Release config (`release.test.ts`) | an upload refused, a review question, a widget version mismatch |
 | Swift twins of TS data (fallback rows, empty label) | a widget that disagrees with its preview |
 | `RelayGate` (native) | a pinned cover with no way out: a launcher that never launches |
 | `RelayReturn` (native) | a missed phrase that cannot be recovered, or one offered forever |
-| `RelayAllowance` (native) | an open redirect onto every other app, or a widget row that opens nothing |
+| `RelayRoute` and `RelayAllowance` (native), widget link to target | an open redirect onto every other app, or a widget row that opens nothing or the wrong thing |
 
 Rules that keep it useful:
 
@@ -351,13 +356,15 @@ test globals do not resolve and `npx tsc --noEmit` fails on every suite.
 ```
 
 `jest-expo` cannot load Swift and the app target has no XCTest bundle, so this
-compiles the real `RelayGate.swift` and `RelayReturn.swift` against
+compiles the real `RelayGate.swift`, `RelayReturn.swift` and `RelayRoute.swift`,
+plus the widget's `DeepLink.swift` and `LauncherApp.swift`, against
 `scripts/relay-gate-tests.swift` and runs the cases. **`npm test` does not run
-it.** Run it by hand whenever you touch the relay, the cover or either rule.
+it.** Run it by hand whenever you touch the relay, the cover, the widget's
+links or any of the rules.
 
-**Both files may only ever import Foundation.** A single `import UIKit` in
-either deletes the native half's only executable test, and nothing will tell
-you. It is also why anything needing a window lives in `QuoteScreen` instead.
+**All five files may only ever import Foundation.** A single `import UIKit` in
+any of them deletes the native half's only executable test, and nothing will
+tell you. It is also why anything needing a window lives in `QuoteScreen` instead.
 
 Time is always an argument here, never a wait: `durationElapsed(_:)` and
 `consume(at:)` are called by hand, which is what keeps the cases deterministic.

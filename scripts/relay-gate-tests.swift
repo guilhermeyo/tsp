@@ -28,7 +28,7 @@ enum RelayGateTests {
 
   // MARK: - Which targets a relay may open
 
-  static let own = "simplephonern"
+  static let own = RelayRoute.scheme
 
   /// The ordinary tap: a row the user configured.
   static func testAConfiguredRowOpens() {
@@ -74,6 +74,102 @@ enum RelayGateTests {
     check(!RelayAllowance.permits("SimplePhoneRN://open?u=x", configured: ["SimplePhoneRN://open?u=x"],
                                   ownScheme: own),
           "and in any case")
+  }
+
+  // MARK: - From a widget link to what opens
+
+  /// Stored rows chosen to break an encode and decode that are not exact
+  /// inverses: reserved characters, escapes already in the string, a literal
+  /// plus, an opaque URL, non-ASCII hosts and paths, a combining accent,
+  /// surrounding spaces, broken escapes, a NUL and an emoji.
+  static let hostile = [
+    "whatsapp-consumer://",
+    "https://x.com/search?q=a&b=c=d#frag",
+    "shortcuts://run-shortcut?name=Open%20WhatsApp",
+    "a+b://c?x=1+2",
+    "tel://+5511999999999",
+    "spotify:track:1",
+    "https://例え.jp/パス/é",
+    "e\u{301}xample://",
+    " spaced://x ",
+    "%",
+    "%zz",
+    "a\u{0}b://",
+    "\u{1F642}://",
+  ]
+
+  /// The link a row of this text produces, built by the widget's own code.
+  static func link(_ urlString: String) -> URL {
+    DeepLink.launchURL(for: LauncherApp(name: "row", urlString: urlString))
+  }
+
+  /// Scalar for scalar, stricter than `==`, which treats canonically
+  /// equivalent strings as equal.
+  static func same(_ lhs: String?, _ rhs: String) -> Bool {
+    guard let lhs else { return false }
+    return Array(lhs.unicodeScalars) == Array(rhs.unicodeScalars)
+  }
+
+  /// The property the exact-string allowance stands on.
+  static func testEveryRowRoundTripsToItsStoredString() {
+    for row in hostile {
+      check(same(RelayRoute.payload(from: link(row)), row),
+            "the widget's link for \(row.debugDescription) decodes back to it exactly")
+    }
+  }
+
+  /// A configured row is opened as itself, or not at all; never as something else.
+  static func testAConfiguredRowOpensAsItselfOrNotAtAll() {
+    for row in hostile {
+      let decision = RelayRoute.decide(link(row), configured: [row])
+      check(decision == nil || same(decision?.payload, row),
+            "\(row.debugDescription) opens as stored or is refused")
+    }
+    for row in ["https://x.com/search?q=a&b=c=d#frag", "shortcuts://run-shortcut?name=Open%20WhatsApp",
+                "tel://+5511999999999", "spotify:track:1", "whatsapp-consumer://"] {
+      check(RelayRoute.decide(link(row), configured: [row]) != nil,
+            "an ordinary row \(row.debugDescription) opens")
+    }
+  }
+
+  /// The same links, with nothing configured, are refused unless bundled.
+  static func testAnUnconfiguredRowIsRefusedEndToEnd() {
+    for row in hostile where !RelayAllowance.bundled.contains(row) {
+      check(RelayRoute.decide(link(row), configured: []) == nil,
+            "\(row.debugDescription) is refused when nobody configured it")
+    }
+    check(RelayRoute.decide(link("ichat://"), configured: [])?.payload == "ichat://",
+          "a bundled row still opens with nothing stored")
+    check(RelayRoute.decide(link("spotify://"), configured: ["deezer://"]) == nil,
+          "a row is not vouched for by a different one")
+  }
+
+  /// Two payloads: the first decides, and it must be allowed on its own.
+  static func testOnlyTheFirstPayloadCounts() {
+    let first = URL(string: "simplephonern://open?u=ichat%3A%2F%2F&u=evil%3A%2F%2F")!
+    check(RelayRoute.decide(first, configured: [])?.payload == "ichat://",
+          "an allowed first payload opens itself, not the second")
+    let second = URL(string: "simplephonern://open?u=evil%3A%2F%2F&u=ichat%3A%2F%2F")!
+    check(RelayRoute.decide(second, configured: []) == nil,
+          "a refused first payload is not rescued by an allowed second")
+  }
+
+  /// Not a relay at all: another host, another scheme, no payload.
+  static func testWhatIsNotARelayIsNotDecided() {
+    check(RelayRoute.decide(DeepLink.weatherURL, configured: []) == nil,
+          "the weather widget's link is not a relay")
+    check(RelayRoute.decide(URL(string: "other://open?u=ichat%3A%2F%2F")!, configured: []) == nil,
+          "another scheme is not a relay")
+    check(RelayRoute.decide(URL(string: "simplephonern://open")!, configured: []) == nil,
+          "a relay with no payload opens nothing")
+    check(RelayRoute.decide(link("simplephonern://weather"), configured: ["simplephonern://weather"]) == nil,
+          "a row pointing back at this app is refused end to end")
+  }
+
+  /// The widget links the scheme the app parses.
+  static func testTheTwoHalvesAgreeOnTheScheme() {
+    check(DeepLink.scheme == RelayRoute.scheme && DeepLink.host == RelayRoute.host,
+          "DeepLink and RelayRoute name the same scheme and host")
   }
 
   /// The duration ran out and nobody was touching the screen. The ordinary relay.
@@ -961,6 +1057,12 @@ enum RelayGateTests {
     testTheComparisonIsExact()
     testAnEscapedRowIsComparedAsStored()
     testThisAppsOwnSchemeIsRefused()
+    testEveryRowRoundTripsToItsStoredString()
+    testAConfiguredRowOpensAsItselfOrNotAtAll()
+    testAnUnconfiguredRowIsRefusedEndToEnd()
+    testOnlyTheFirstPayloadCounts()
+    testWhatIsNotARelayIsNotDecided()
+    testTheTwoHalvesAgreeOnTheScheme()
 
     print("")
     if failures == 0 {

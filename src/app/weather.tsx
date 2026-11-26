@@ -56,7 +56,7 @@ type SearchState =
  * the language, which is set on the hub and no longer has a row here.
  *
  * Also the destination of the widget's own tap: `simplephonern://weather` is a
- * new HOST on the existing scheme, so `Relay.target(from:)` in AppDelegate
+ * new HOST on the existing scheme, so `RelayRoute` in the app target
  * declines it and Expo Router routes it here.
  */
 export default function WeatherScreen() {

@@ -488,8 +488,8 @@ cover carries a phrase, and the app forwards you on. Everything below is what
 that round trip actually costs on a device, and none of it is visible in a
 simulator, which refuses third-party schemes.
 
-Read `RelayGate.swift` and `RelayReturn.swift` alongside this. They hold the
-rules; this holds the reasons.
+Read `RelayGate.swift`, `RelayReturn.swift` and `RelayRoute.swift` alongside
+this. They hold the rules; this holds the reasons.
 
 ## The scene lifecycle
 
@@ -556,9 +556,20 @@ the two sides do not share. A prefix or scheme match would let a configured
 `spotify://` vouch for any Spotify deep link a page cares to send.
 
 A refusal is deliberately quiet. The URL is handed on as if it were not a
-relay, Expo Router sends it to `/open`, and that screen only goes back. A
-stale widget timeline tapped in the moment after a row was edited lands here
-too, and opening the app is the right answer for it as well.
+relay, Expo Router sends it to `/open`, and that screen only goes back.
+
+**Known behavior: a stale row is refused too.** The list is read at tap time,
+and a reload is a request rather than a redraw, so for a few seconds after a
+row is edited or deleted the widget can still draw the old one. A tap on it
+opens TSP instead of the old target, which from the home screen looks like the
+widget doing nothing. Accepted: it is rare, it needs the app in the foreground
+a moment earlier, and for a deleted row it is the right answer. If it ever
+shows up in practice, the cheap fix is a grace set holding the previous save's
+`urlString`s. Loosening the comparison to a prefix or a scheme is not a fix.
+
+The whole decision is `RelayRoute.decide`, and `Relay.handle` only acts on it.
+That is what lets `./scripts/test-relay-gate` build links with the widget's own
+`DeepLink.launchURL` and run the app's real decision on them.
 
 ## The dead 420 milliseconds
 
@@ -920,9 +931,10 @@ The app target has no XCTest bundle, and adding one means surgery on a committed
 ./scripts/test-relay-gate
 ```
 
-`npm test` does **not** run it. This works only while `RelayGate.swift` and
-`RelayReturn.swift` import nothing but Foundation; a single `import UIKit` in
-either deletes the native half's only executable test, silently.
+`npm test` does **not** run it. This works only while `RelayGate.swift`,
+`RelayReturn.swift`, `RelayRoute.swift` and the widget's `DeepLink.swift` and
+`LauncherApp.swift` import nothing but Foundation; a single `import UIKit` in
+any of them deletes the native half's only executable test, silently.
 
 Two habits the suite depends on:
 

@@ -69,7 +69,8 @@ reordering is a direct-manipulation act rather than a guess followed by a home-s
 
 The **Weather** strip is optional and asks for nothing. It never requests your location. You type a
 city, and what gets stored is a name and a rounded pair of coordinates. Data comes from
-[Open-Meteo](https://open-meteo.com), CC BY 4.0, attributed in the app.
+[Open-Meteo](https://open-meteo.com); the data is CC BY 4.0 and attributed in the app, and the
+free API's own terms are non-commercial only (see `docs/app-store.md`, "Review risks").
 
 **Language** changes four things at once: the interface, the bundled app names, the bundled phrases,
 and the weekday names in the weather widget. The bundled app names are localised rather than fixed,
@@ -192,7 +193,7 @@ here is a pure function, and the coverage concentrates on the places where being
 | --- | --- |
 | the config decoder | every app you added, with no error anywhere |
 | language switching | every phrase you wrote, with no undo |
-| deep link parsing | a widget tap that opens nothing, or the wrong thing |
+| a widget link, encoded by the widget and decided by the app (native) | a widget tap that opens nothing, or the wrong thing |
 | quote stats parsing | a settings screen that crashes on a stale blob |
 | the App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero, while the app looks fine |
 | the release config: bundle ids, versions, signing, privacy manifests | an upload refused, or a review question, weeks later |
@@ -385,7 +386,7 @@ The relay is a URL scheme, so anything can call it: a link on a web page, anothe
 the user answers then names this app, not whatever `u` points at, and an unexamined relay would
 open any other app's deep link on their behalf, the Shortcuts runner included.
 
-So `RelayAllowance` (in `ios/SimplePhone/RelayReturn.swift`, tested by `./scripts/test-relay-gate`)
+So `RelayAllowance` (in `ios/SimplePhone/RelayRoute.swift`, tested by `./scripts/test-relay-gate`)
 honours a target only if it is one of the user's configured rows, compared as the exact stored
 string, or one of the widget's bundled fallback rows, which is what it renders before any config
 exists. It also refuses this app's own scheme. A refused relay is not an error: the URL goes on to
@@ -400,8 +401,9 @@ The old native Swift app owns `simplephone` and may still be installed on the sa
 installed apps register the same URL scheme, iOS picks a winner arbitrarily and does not tell you
 which. So this port registers `simplephonern` and the two coexist cleanly. If you ever delete the
 old app for good and want the shorter scheme back, changing it means changing `app.json`,
-`ios/SimplePhoneWidget/DeepLink.swift` and `src/domain/deepLink.ts` together, and every already-placed
-widget keeps pointing at the old scheme until its timeline is reloaded.
+`Info.plist`, `ios/SimplePhoneWidget/DeepLink.swift` and `ios/SimplePhone/RelayRoute.swift` together
+(the native suite fails if the last two disagree), and every already-placed widget keeps pointing
+at the old scheme until its timeline is reloaded.
 
 ### The SwiftUI asymmetry: `Link` vs `widgetURL`
 
