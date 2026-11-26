@@ -52,6 +52,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         app?.forwardToLinking(context.url, options: Self.openOptions(context))
       }
     }
+    if let activity = connectionOptions.userActivities.first {
+      // The dictionary an app-delegate launch carries for Handoff, Spotlight or
+      // a universal link. RN's `Linking.getInitialURL()` takes the web page URL
+      // from it when the type is web browsing. Latent while no associated
+      // domains are signed, but the forwarding below happens before React
+      // Native exists, so this is the only way a launch activity reaches it.
+      launchOptions[.userActivityDictionary] = [
+        "UIApplicationLaunchOptionsUserActivityKey": activity,
+        UIApplication.LaunchOptionsKey.userActivityType.rawValue: activity.activityType,
+      ]
+    }
     for activity in connectionOptions.userActivities {
       app?.forwardToLinking(activity)
     }
