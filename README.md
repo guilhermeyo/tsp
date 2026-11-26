@@ -185,7 +185,7 @@ wrong. They are the parts worth reading before changing anything.
 `npx tsc --noEmit` and `npm test` both have to be clean before anything is called done. TypeScript is
 strict, with no `any` and no `@ts-ignore`.
 
-There are 378 tests, and the suite has an opinion about what deserves one. Everything worth testing
+There are 365 tests, and the suite has an opinion about what deserves one. Everything worth testing
 here is a pure function, and the coverage concentrates on the places where being wrong is
 **silent** rather than loud:
 
