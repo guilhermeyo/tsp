@@ -84,9 +84,10 @@ enum QuoteScreen {
   /// main-queue hop, so there is no gap for an activation to slip through.
   private static var relayInFlight = false
 
-  /// Which relay URL is in flight, so the same tap delivered twice starts one
-  /// relay and not two. See `RelayDelivery`. Finished wherever
-  /// `relayInFlight` goes false.
+  /// The last relay URL accepted and when, so the same tap delivered twice
+  /// starts one relay and not two. See `RelayDelivery`. Independent of
+  /// `relayInFlight` on purpose: a relay still in flight does not make the next
+  /// tap of its row a repeat.
   private static var delivery = RelayDelivery()
 
   /// True once a frame containing the cover has demonstrably been committed.
@@ -171,7 +172,7 @@ enum QuoteScreen {
   /// Starts a relay for `url`. False when `url` is the relay already in flight
   /// delivered again, which must change nothing: see `RelayDelivery`.
   static func beginRelay(for url: URL) -> Bool {
-    guard delivery.accept(url.absoluteString) else { return false }
+    guard delivery.accept(url.absoluteString, at: CACurrentMediaTime()) else { return false }
     relayInFlight = true
     relayPhrase = nil
     clearCoverGestures()
@@ -265,6 +266,8 @@ enum QuoteScreen {
   /// system snapshotted. There is nothing to restore, only a clock to restart.
   private static func resumeRelay(_ resumed: RelaySuspension.Resumed,
                                   _ work: @escaping () -> Void) {
+    // No delivery to record: nothing was tapped, the relay was interrupted and
+    // is coming back, so any tap from here on is a new one.
     relayInFlight = true
     let token = gate.arm(work)
 
@@ -470,8 +473,9 @@ enum QuoteScreen {
   /// the target refused to open, so the app is staying put and the alert has to
   /// be visible and tappable.
   static func dismissForFailure() {
+    // `delivery` is deliberately left alone: a refusal can come back before the
+    // repeat of the same tap does. See `RelayDelivery.finished`.
     relayInFlight = false
-    delivery.finished()
     // Nothing was missed: the app never left, and the user is about to be
     // looking at an alert rather than at the phrase.
     pendingReturn.clear()

@@ -51,8 +51,8 @@ enum Relay {
     // React Native still booting behind it. Doing any of it in JavaScript would
     // have meant waiting out the whole cold start before the user saw a word.
     //
-    // A repeat delivery of the relay already running is still ours, so it is
-    // not forwarded to JavaScript, but it must not start a second relay.
+    // A repeat delivery of the tap just accepted is still ours, so it is not
+    // forwarded to JavaScript, but it must not start a second relay.
     guard QuoteScreen.beginRelay(for: url) else { return true }
     let hold = QuoteScreen.cover(in: window)
 

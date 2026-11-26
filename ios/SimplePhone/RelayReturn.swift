@@ -172,27 +172,43 @@ struct RelaySuspension {
 /// phrase counted again, the countdown re-armed, and a hold the user had
 /// already started dropped mid-read.
 ///
-/// The rule needs no clock. The same URL while its relay is still in flight is
-/// the repeat, because a genuine second tap cannot happen without leaving the
-/// app first, and leaving is what `finished` is called on. A DIFFERENT URL
-/// always starts its own relay, so nothing real is ever swallowed.
+/// A repeat is the same URL within `window` of the one accepted, and only that.
+/// Being mid-relay is NOT enough: a widget in the Today View can be tapped over
+/// the running app without it ever leaving, and tapping the row again over a
+/// pinned cover means "go now". A relay that somehow never ends must not lock
+/// its own row out either.
 ///
-/// Foundation only, like the two types above: `scripts/test-relay-gate`
-/// compiles this file.
+/// Measured from the ACCEPTED delivery. A folded repeat does not restart the
+/// window, so no stream of repeats can keep a row swallowed.
+///
+/// Foundation only, and time is an argument, like the two types above:
+/// `scripts/test-relay-gate` compiles this file.
 struct RelayDelivery {
-  private var inFlight: String?
+  /// Far longer than one foreground transition, which is where both calls of
+  /// the repeat land, and shorter than it takes to bring a widget back over a
+  /// running app and tap it.
+  static let window: TimeInterval = 1
+
+  private var accepted: (url: String, at: TimeInterval)?
 
   /// True when `url` should start a relay, false when it is a repeat delivery
-  /// of the one already running.
-  mutating func accept(_ url: String) -> Bool {
-    guard url != inFlight else { return false }
-    inFlight = url
+  /// of the tap just accepted.
+  mutating func accept(_ url: String, at now: TimeInterval) -> Bool {
+    // A clock that ran backwards is not a repeat. Same rule as the return card.
+    if let accepted, accepted.url == url, now >= accepted.at, now - accepted.at < Self.window {
+      return false
+    }
+    accepted = (url, now)
     return true
   }
 
-  /// The relay is over: the app left, or the open was refused. The next
-  /// delivery of any URL is a new tap.
+  /// The app has left, so the next delivery of any URL is a new tap however
+  /// soon it comes.
+  ///
+  /// Not called when the open is REFUSED. The app stays put, and a refusal can
+  /// come back faster than the repeat of the same tap, which would then start a
+  /// second relay and stack a second failure alert over the first.
   mutating func finished() {
-    inFlight = nil
+    accepted = nil
   }
 }

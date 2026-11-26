@@ -625,40 +625,78 @@ enum RelayGateTests {
   /// The ordinary relay: one tap, one delivery, one relay.
   static func testTheFirstDeliveryStartsARelay() {
     var delivery = RelayDelivery()
-    check(delivery.accept(tap), "the first delivery of a tap starts a relay")
+    check(delivery.accept(tap, at: 0), "the first delivery of a tap starts a relay")
   }
 
   /// The scene lifecycle's double call. Handling it would count the phrase
   /// twice and restart a countdown the user may already be holding.
   static func testTheSameTapDeliveredTwiceIsOneRelay() {
     var delivery = RelayDelivery()
-    _ = delivery.accept(tap)
-    check(!delivery.accept(tap), "the same URL again, mid-relay, is the repeat")
-    check(!delivery.accept(tap), "and so is a third")
+    _ = delivery.accept(tap, at: 0)
+    check(!delivery.accept(tap, at: 0.05), "the same URL 50ms later is the repeat")
+    check(!delivery.accept(tap, at: 0.1), "and so is a third")
   }
 
   /// Nothing real may be swallowed: a different URL is a different request.
   static func testADifferentURLIsNeverTheRepeat() {
     var delivery = RelayDelivery()
-    _ = delivery.accept(tap)
-    check(delivery.accept("simplephonern://open?u=waze%3A%2F%2F"),
+    _ = delivery.accept(tap, at: 0)
+    check(delivery.accept("simplephonern://open?u=waze%3A%2F%2F", at: 0.05),
           "a different URL mid-relay still starts its own")
   }
 
-  /// Tapping the same row again later is a new tap. It cannot happen without
-  /// the app leaving first, and leaving is what ends the relay.
-  static func testTheSameRowAfterLeavingIsANewTap() {
+  /// The same row from the Today View, over a pinned cover that is still in
+  /// flight. Nothing ended the relay, and it is still a new tap: "go now".
+  static func testTheSameRowLaterMidRelayIsANewTap() {
     var delivery = RelayDelivery()
-    _ = delivery.accept(tap)
-    delivery.finished()
-    check(delivery.accept(tap), "the same URL after the relay finished starts a new one")
+    _ = delivery.accept(tap, at: 0)
+    check(delivery.accept(tap, at: 2), "the same URL 2s later, mid-relay, starts a new one")
   }
 
-  /// A refused open ends the relay too, so tapping that row again works.
-  static func testFinishingWithNothingInFlightIsHarmless() {
+  /// A new tap of the same row brings its own repeat, and that one is folded
+  /// against the NEW tap, not the first.
+  static func testASecondTapsRepeatIsFoldedToo() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    _ = delivery.accept(tap, at: 2)
+    check(!delivery.accept(tap, at: 2.05), "the repeat of a later tap of the same row is folded")
+  }
+
+  /// Folded repeats must not keep the window open, or a stream of them could
+  /// swallow the row for as long as it lasted.
+  static func testTheWindowRunsFromTheAcceptedTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    _ = delivery.accept(tap, at: 0.6)
+    check(delivery.accept(tap, at: 1.2), "a repeat at 0.6s does not stretch the window past 1s")
+  }
+
+  /// The edge belongs to the new tap.
+  static func testExactlyOneWindowLaterIsANewTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    check(delivery.accept(tap, at: RelayDelivery.window), "a delivery exactly one window later is new")
+  }
+
+  /// Leaving ends the relay, so the same row right after is a new tap.
+  static func testTheSameRowRightAfterLeavingIsANewTap() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 0)
+    delivery.finished()
+    check(delivery.accept(tap, at: 0.05), "the same URL right after finished() starts a new one")
+  }
+
+  /// A clock that ran backwards must not make a real tap look like a repeat.
+  static func testABackwardsClockIsNotARepeat() {
+    var delivery = RelayDelivery()
+    _ = delivery.accept(tap, at: 10)
+    check(delivery.accept(tap, at: 9.95), "a delivery stamped before the accepted one is new")
+  }
+
+  static func testFinishingWithNothingAcceptedIsHarmless() {
     var delivery = RelayDelivery()
     delivery.finished()
-    check(delivery.accept(tap), "finishing first changes nothing")
+    check(delivery.accept(tap, at: 0), "finishing first changes nothing")
   }
 
   // MARK: - What a finger on the cover is asking for
@@ -844,8 +882,13 @@ enum RelayGateTests {
     testTheFirstDeliveryStartsARelay()
     testTheSameTapDeliveredTwiceIsOneRelay()
     testADifferentURLIsNeverTheRepeat()
-    testTheSameRowAfterLeavingIsANewTap()
-    testFinishingWithNothingInFlightIsHarmless()
+    testTheSameRowLaterMidRelayIsANewTap()
+    testASecondTapsRepeatIsFoldedToo()
+    testTheWindowRunsFromTheAcceptedTap()
+    testExactlyOneWindowLaterIsANewTap()
+    testTheSameRowRightAfterLeavingIsANewTap()
+    testABackwardsClockIsNotARepeat()
+    testFinishingWithNothingAcceptedIsHarmless()
 
     testAStillFingerPromisesNothing()
     testTremorIsNotAGesture()

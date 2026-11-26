@@ -527,7 +527,10 @@ were written for.
 **A warm URL can arrive twice.** On iOS 26 and later `scene(_:openURLContexts:)`
 is reported to fire twice for one tap, home screen widgets in particular (Apple
 forums thread 801287, FB20301454). `RelayDelivery` folds the repeat: the same URL
-while its relay is in flight is the same tap.
+within a second of the accepted one is the same tap. Being mid-relay is not
+enough on its own, because a widget in the Today View can be tapped over the
+running app without it leaving, and the same row tapped again over a pinned
+cover means "go now".
 
 Why a hand-written scene delegate rather than Expo's `EXExpoAppSceneDelegate`:
 that one needs `expo` 57.0.23 or newer, its config plugin only runs under
