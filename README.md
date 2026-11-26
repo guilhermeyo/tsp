@@ -766,6 +766,9 @@ The first such build crashed at launch on the device: Xcode 27's SDK requires th
 iOS 27.2 simulator, and the same build without the scene manifest reproduces the device crash there.
 The launch on the device is confirmed. A real widget tap remains to be checked.
 
+The App Store build (`com.guilherme44.tsp` 1.0.0 (1)) archives and exports for App Store Connect from
+the command line, signed for distribution by the Unio team; see `docs/app-store.md`, "Verified".
+
 **A widget extension was confirmed to build, embed and launch on this exact stack**, first under CNG
 and then again after the conversion to bare. `@bacons/apple-targets` issue #194 ("Adding a Widget
 Extension breaks React Native 0.83 framework embedding", the
