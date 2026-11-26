@@ -160,13 +160,12 @@ describe('move', () => {
       'waze://',
       'ichat://',
       'music://',
-      'App-Prefs://',
     ]);
   });
 
   it('keeps every row', () => {
     const state = base({ apps: makeBundledDefaults('en') });
-    const next = reduce(state, { type: 'move', from: 4, to: 0 });
+    const next = reduce(state, { type: 'move', from: 3, to: 0 });
     expect(next.apps).toHaveLength(state.apps.length);
     expect(new Set(next.apps.map((a) => a.id))).toEqual(new Set(state.apps.map((a) => a.id)));
   });

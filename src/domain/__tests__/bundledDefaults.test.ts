@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
+
 import { defaultNameFor, makeBundledDefaults, switchLanguageApps } from '../bundledDefaults';
 import { APP_LANGUAGES } from '../types';
 
@@ -28,7 +31,6 @@ describe('makeBundledDefaults', () => {
       'whatsapp-consumer://',
       'waze://',
       'music://',
-      'App-Prefs://',
     ]);
   });
 
@@ -90,7 +92,7 @@ describe('defaultNameFor', () => {
     expect(defaultNameFor('ichat://', 'en')).toBe('messages');
     expect(defaultNameFor('ichat://', 'pt-BR')).toBe('mensagens');
     expect(defaultNameFor('ichat://', 'ja')).toBe('メッセージ');
-    expect(defaultNameFor('App-Prefs://', 'es')).toBe('configuración');
+    expect(defaultNameFor('music://', 'ja')).toBe('ミュージック');
   });
 });
 
@@ -151,5 +153,50 @@ describe('switchLanguageApps', () => {
     const next = switchLanguageApps('pt-BR', 'es', apps);
     const waze = apps.findIndex((a) => a.urlString === 'waze://');
     expect(next[waze]).toBe(apps[waze]);
+  });
+});
+
+/**
+ * The Swift list is what the widget renders before the app has ever written a
+ * config, and what it falls back to when it cannot read one. It is English
+ * only on purpose (see the comment in BundledDefaults.swift), so it is the
+ * English seed, row for row.
+ */
+describe('BundledDefaults.swift', () => {
+  const swift = readFileSync(
+    join(__dirname, '..', '..', '..', 'ios', 'SimplePhoneWidget', 'BundledDefaults.swift'),
+    'utf8'
+  );
+  const rows = Array.from(
+    swift.matchAll(/LauncherApp\(name: "([^"]*)", urlString: "([^"]*)"\)/g),
+    (match) => ({ name: match[1], urlString: match[2] })
+  );
+
+  it('is the English seed, in the same order', () => {
+    expect(rows).toEqual(
+      makeBundledDefaults('en').map(({ name, urlString }) => ({ name, urlString }))
+    );
+  });
+});
+
+/**
+ * App-Prefs:// and prefs:root open the Settings app through a private scheme,
+ * and Apple rejects a build that ships either under guideline 2.5.1. The
+ * strings are greppable from the binary and from the JS bundle, so the check
+ * is on every string literal that ships, not only on the defaults. Comments
+ * are stripped from both and may name it. User data can still hold one: that
+ * is theirs, and never compiled into anything.
+ */
+describe('private Settings schemes', () => {
+  const root = join(__dirname, '..', '..', '..');
+  const shipped = ['src', 'ios/SimplePhone', 'ios/SimplePhoneWidget', 'modules']
+    .flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).map((file) => join(dir, file))
+    )
+    .filter((path) => /\.(ts|tsx|swift|json)$/.test(path))
+    .filter((path) => !path.includes('__tests__') && !path.includes('node_modules'));
+
+  it.each(shipped)('%s names none', (path) => {
+    expect(readFileSync(join(root, path), 'utf8')).not.toMatch(/["'][^"'\n]*(app-prefs:|prefs:root)/i);
   });
 });

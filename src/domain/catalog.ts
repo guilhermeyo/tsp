@@ -6,9 +6,10 @@
  * React Native. Nothing in `ios/SimplePhoneWidget/` needs it, so there is no twin to
  * keep in sync.
  *
- * Schemes were verified during research; a few Apple-system entries use
- * private or undocumented schemes that work in practice but carry App Store
- * review risk.
+ * Schemes were verified during research. Photos and Calendar have no
+ * documented scheme, so their entries use the undocumented ones every launcher
+ * on the App Store uses. Settings has only a private one, App-Prefs://, which
+ * is a guideline 2.5.1 rejection and is deliberately absent.
  *
  * The catalog is DATA, so its localization lives here rather than in `src/i18n`:
  * the decision about which of these strings may be translated at all belongs
@@ -140,14 +141,14 @@ export const CATALOG: readonly CatalogEntry[] = [
     note: 'Unverified — iOS may prefer https://notion.so',
   }),
 
-  // Apple system (private/undocumented schemes — App Store risk)
+  // Apple system. Phone and FaceTime are documented; Photos and Calendar are not.
   entry('Phone', 'tel://', 'System'),
   entry('FaceTime', 'facetime://', 'System'),
   entry('Photos', 'photos-redirect://', 'System', {
-    note: 'Undocumented scheme; works but could break in a future iOS',
+    note: 'Undocumented scheme; works today, but a future iOS could change it.',
   }),
   entry('Calendar', 'calshow://', 'System', {
-    note: 'Private scheme; works but App Store review risk',
+    note: 'Undocumented scheme; works today, but a future iOS could change it.',
   }),
 ];
 

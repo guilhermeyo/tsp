@@ -50,16 +50,10 @@ const SEEDS: readonly Seed[] = [
     urlString: 'music://',
     names: { en: 'music', 'pt-BR': 'música', es: 'música', ja: 'ミュージック' },
   },
-  // App-Prefs:// is a private URL scheme. It works today, but it is a
-  // documented App Store guideline 2.5.1 rejection trigger and must be removed
-  // before any submission. It survives here because this is a sideloaded app.
-  //
-  // Spanish is 'configuración', not 'ajustes': the catalog is neutral Latin
-  // American, which is what es-419 and es-MX read on iOS. 'ajustes' is es-ES.
-  {
-    urlString: 'App-Prefs://',
-    names: { en: 'settings', 'pt-BR': 'ajustes', es: 'configuración', ja: '設定' },
-  },
+  // NO SETTINGS ROW. The only scheme that opens the Settings app at its root is
+  // the private App-Prefs://, a documented guideline 2.5.1 rejection, and the
+  // public alternative opens this app's own page in Settings instead. A row
+  // the user added themselves is their data and still works.
 ];
 
 /** Fresh seeds with newly minted ids, mirroring Swift's `LauncherApp(name:urlString:)`. */

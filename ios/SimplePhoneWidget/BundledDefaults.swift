@@ -1,6 +1,7 @@
 import Foundation
 
-/// Read-only defaults compiled into BOTH targets.
+/// Read-only defaults, compiled into the widget. The app seeds its own copy of
+/// this list from `src/domain/bundledDefaults.ts`.
 ///
 /// When this build is not entitled to the App Group (entitlement missing, stale
 /// profile), the widget cannot read the shared suite and renders THESE (it
@@ -19,12 +20,14 @@ import Foundation
 /// `whatsapp-consumer://`, not `whatsapp://`: the plain scheme is claimed by
 /// both WhatsApp and WhatsApp Business, and iOS resolves that collision by
 /// picking one, which on the test device was Business.
+///
+/// No settings row: the private `App-Prefs://` is an App Store rejection, and
+/// `src/domain/__tests__/bundledDefaults.test.ts` keeps it out of this file.
 enum BundledDefaults {
     static let apps: [LauncherApp] = [
         LauncherApp(name: "messages", urlString: "ichat://"),
         LauncherApp(name: "whatsapp", urlString: "whatsapp-consumer://"),
         LauncherApp(name: "waze", urlString: "waze://"),
         LauncherApp(name: "music", urlString: "music://"),
-        LauncherApp(name: "settings", urlString: "App-Prefs://"),
     ]
 }
