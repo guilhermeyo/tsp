@@ -447,6 +447,19 @@ process signed by Unio cannot open that container at all, so no code here tries 
 data is copied into the new container once, by hand. The key, the JSON and every other key in the
 suite (`quote_stats`, `weather_cache`) are unchanged.
 
+### Installing over the free-team build
+
+The bundle id did not change, but its application-identifier prefix did (`2L3TMGME4A.` is now
+`QLS3CMFZ92.`), and iOS refuses to install a build from one team over the same bundle id from
+another. On a phone that has the free-team build, the order is:
+
+1. Export `launcher_config` and `quote_stats` from `group.com.guilherme44.simple-phone`.
+2. Uninstall the free-team build. Its placed widgets go with it.
+3. Install the Unio build, copy the data into the new container, and place the widgets again.
+
+Uninstalling the last app in a group deletes that group's container. Step 1 can only be skipped if the
+old Swift app, which shares the old group, is still installed on the same phone.
+
 ### Byte-identical in two places
 
 The group id appears literally in two files and must match exactly. A stray space fails signing,

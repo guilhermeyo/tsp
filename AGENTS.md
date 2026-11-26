@@ -161,7 +161,10 @@ stops seeing the app. `src/store/__tests__/appGroup.test.ts` checks all five cop
 The group was `group.com.guilherme44.simple-phone` until signing moved from the free personal team
 to the paid Unio team. App Group ids are globally unique and owned by the team that registered them,
 so Unio cannot have that one. It stays with the free-team builds and the old Swift app. No process
-signed by Unio can open it, so do not write code that tries to read it.
+signed by Unio can open it, so do not write code that tries to read it. iOS will not install the
+Unio build over the free-team one (the application-identifier prefix changed), and uninstalling the
+last app in a group deletes its container: export the data first. See the README, "Installing over
+the free-team build".
 
 ---
 
