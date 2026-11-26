@@ -158,6 +158,8 @@ enum RelayGateTests {
   static func testWhatIsNotARelayIsNotDecided() {
     check(RelayRoute.decide(DeepLink.weatherURL, configured: []) == nil,
           "the weather widget's link is not a relay")
+    check(RelayRoute.decide(URL(string: "simplephonern://weather?u=ichat%3A%2F%2F")!, configured: []) == nil,
+          "another host with a permitted payload is not a relay")
     check(RelayRoute.decide(URL(string: "other://open?u=ichat%3A%2F%2F")!, configured: []) == nil,
           "another scheme is not a relay")
     check(RelayRoute.decide(URL(string: "simplephonern://open")!, configured: []) == nil,
