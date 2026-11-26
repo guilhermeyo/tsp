@@ -36,8 +36,6 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
-
 # android/ is still generated — this project is iOS-only for now.
 /android
 
