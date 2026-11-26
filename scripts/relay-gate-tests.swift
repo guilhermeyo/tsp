@@ -1,4 +1,5 @@
-// Tests for RelayGate, the rule that decides when the relay hands off.
+// Tests for RelayGate, the rule that decides when the relay hands off, and
+// for the smaller rules beside it in RelayReturn.swift.
 //
 // The native half of this repo has no XCTest target, and adding one means
 // surgery on a committed pbxproj for a type with no UIKit in it. So this runs
@@ -23,6 +24,56 @@ enum RelayGateTests {
       print("  FAIL  \(what)")
       failures += 1
     }
+  }
+
+  // MARK: - Which targets a relay may open
+
+  static let own = "simplephonern"
+
+  /// The ordinary tap: a row the user configured.
+  static func testAConfiguredRowOpens() {
+    check(RelayAllowance.permits("spotify://", configured: ["spotify://"], ownScheme: own),
+          "a configured row is opened")
+  }
+
+  /// A fresh install the widget renders from its own fallback list.
+  static func testABundledRowOpensWithNoConfig() {
+    check(RelayAllowance.permits("waze://", configured: [], ownScheme: own),
+          "a bundled fallback row is opened with nothing stored")
+  }
+
+  /// The open redirect this closes: a link from anywhere naming any app.
+  static func testAnythingElseIsRefused() {
+    check(!RelayAllowance.permits("shortcuts://run-shortcut?name=x", configured: ["spotify://"],
+                                  ownScheme: own),
+          "a target nobody configured is refused")
+    check(!RelayAllowance.permits("https://example.com", configured: [], ownScheme: own),
+          "a web link nobody configured is refused")
+  }
+
+  /// Exact, not a prefix: a configured app does not vouch for its deep links.
+  static func testTheComparisonIsExact() {
+    check(!RelayAllowance.permits("spotify://track/1", configured: ["spotify://"], ownScheme: own),
+          "a deeper path under a configured scheme is refused")
+    check(!RelayAllowance.permits("Spotify://", configured: ["spotify://"], ownScheme: own),
+          "a differently cased payload is a different string")
+  }
+
+  /// What the widget encodes is the stored string, escapes and all.
+  static func testAnEscapedRowIsComparedAsStored() {
+    let row = "shortcuts://run-shortcut?name=Open%20WhatsApp"
+    check(RelayAllowance.permits(row, configured: [row], ownScheme: own),
+          "a stored row with its own escapes opens")
+  }
+
+  /// A row pointing back at this app would open it while it is already open.
+  static func testThisAppsOwnSchemeIsRefused() {
+    let row = "simplephonern://weather"
+    check(!RelayAllowance.permits(row, configured: [row], ownScheme: own),
+          "this app's own scheme is refused even when configured")
+    check(!RelayAllowance.permits("SimplePhoneRN://open?u=x", configured: ["SimplePhoneRN://open?u=x"],
+                                  ownScheme: own),
+          "and in any case")
   }
 
   /// The duration ran out and nobody was touching the screen. The ordinary relay.
@@ -903,6 +954,13 @@ enum RelayGateTests {
     testTheExitDragNeverPins()
     testAReadingBeforeAnyOriginIsNothing()
     testEndingForgetsEverything()
+
+    testAConfiguredRowOpens()
+    testABundledRowOpensWithNoConfig()
+    testAnythingElseIsRefused()
+    testTheComparisonIsExact()
+    testAnEscapedRowIsComparedAsStored()
+    testThisAppsOwnSchemeIsRefused()
 
     print("")
     if failures == 0 {

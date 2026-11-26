@@ -180,6 +180,25 @@ describe('BundledDefaults.swift', () => {
 });
 
 /**
+ * The relay opens only what the widget could have linked, and the widget can
+ * link its own fallback rows with no config stored at all. The app target
+ * cannot see the widget's list, so `RelayAllowance` carries a copy. A drift
+ * here means a fresh install whose first tap opens nothing.
+ */
+describe('RelayAllowance.bundled', () => {
+  const swift = readFileSync(
+    join(__dirname, '..', '..', '..', 'ios', 'SimplePhone', 'RelayReturn.swift'),
+    'utf8'
+  );
+  const block = /static let bundled: Set<String> = \[([\s\S]*?)\]/.exec(swift)?.[1] ?? '';
+  const urls = Array.from(block.matchAll(/"([^"]*)"/g), (match) => match[1]);
+
+  it('holds exactly the seeded targets', () => {
+    expect(urls.slice().sort()).toEqual(makeBundledDefaults('en').map((a) => a.urlString).sort());
+  });
+});
+
+/**
  * App-Prefs:// and prefs:root open the Settings app through a private scheme,
  * and Apple rejects a build that ships either under guideline 2.5.1. The
  * strings are greppable from the binary and from the JS bundle, so the check

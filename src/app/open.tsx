@@ -2,18 +2,17 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 /**
- * The relay's visible half -- which is to say, none of it.
+ * Where a relay URL lands when the native side REFUSED it.
  *
- * A widget row links to `simplephonern://open?u=<target>`, because iOS always
- * delivers a widget tap to the widget's own host app. Two things then happen
- * independently from the one delivery: the root layout opens the target (see
- * `relayDeepLink` there, which parses the RAW url because Expo Router's own
- * path extraction mangles the payload), and Expo Router navigates here. This
- * screen's entire job is to undo that navigation.
+ * A widget row links to `simplephonern://open?u=<target>`, and `Relay` in
+ * `ios/SimplePhone/AppDelegate.swift` handles it natively, before React Native
+ * starts. A URL it handles never reaches JavaScript. One it refuses -- a
+ * target the widget could not have linked, see `RelayAllowance` -- is passed
+ * on like any other URL, and Expo Router routes it here. This screen's entire
+ * job is to undo that navigation, so the app simply opens.
  *
- * It deliberately does NOT open anything. Both halves come from the same iOS
- * delivery, so if this screen mounted, the layout already fired; opening again
- * here would race the first open with the app mid-backgrounding.
+ * It deliberately does NOT open anything. The native side refused the target
+ * on purpose, and opening it here would undo that.
  */
 export default function RelayScreen() {
   const router = useRouter();

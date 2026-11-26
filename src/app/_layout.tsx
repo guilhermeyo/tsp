@@ -40,7 +40,8 @@ export const unstable_settings = { anchor: 'index' };
  * opener on this side would fire a second time and the target app would open,
  * close and open again.
  *
- * `src/app/open.tsx` is no longer reachable through a widget tap either.
+ * `src/app/open.tsx` is reached only by a relay the native side refused, and
+ * opens nothing.
  */
 
 
