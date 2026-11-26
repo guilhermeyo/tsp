@@ -419,7 +419,7 @@ tidying up a `catch` block.
 ## The App Group story
 
 ```
-App Group id:      group.com.guilherme44.simple-phone-rn
+App Group id:      group.com.guilherme44.tsp
 UserDefaults key:  launcher_config
 Value:             one JSON string (UTF-8)
 Signing team:      Unio Innovation Ltda (QLS3CMFZ92)
@@ -440,7 +440,9 @@ signed by the same free personal team, `2L3TMGME4A`.
 Signing then moved to the paid Unio Innovation team, which ends the 7-day expiry. App Group ids are
 globally unique and belong to the team that registered them, so Unio cannot claim the old one. Apple
 answers "An Application Group with Identifier 'group.com.guilherme44.simple-phone' is not
-available". The group is now `group.com.guilherme44.simple-phone-rn`, matching the bundle id.
+available". The group is now `group.com.guilherme44.tsp`, named after the project rather than the
+bundle id. (`group.com.guilherme44.simple-phone-rn` was registered for an hour before that and never
+held any data.)
 
 The old id stays where it was: with the free-team builds of this app and with the old Swift app. A
 process signed by Unio cannot open that container at all, so no code here tries to read it. Existing
@@ -716,7 +718,7 @@ Everything here was confirmed on this machine, not inferred from documentation.
 | Release device build       | builds from the command line, embeds `main.jsbundle` |
 
 The last two rows were checked on **2026-11-26**: `xcodebuild` issued both development profiles
-with `group.com.guilherme44.simple-phone-rn`, and `codesign -d --entitlements -` shows that group
+with `group.com.guilherme44.tsp`, and `codesign -d --entitlements -` shows that group
 and team on both the app and `PlugIns/SimplePhoneWidget.appex`. Installing and launching that build
 was not part of the check.
 

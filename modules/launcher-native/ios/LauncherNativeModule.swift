@@ -8,7 +8,7 @@ import UIKit
 // only, by rule), and the group id must also match both .entitlements plists.
 // If any copy drifts by a single byte, the app and the widget quietly stop
 // seeing the same data. src/store/__tests__/appGroup.test.ts compares the ids.
-private let appGroupId = "group.com.guilherme44.simple-phone-rn"
+private let appGroupId = "group.com.guilherme44.tsp"
 private let configKey = "launcher_config"
 
 // The phrase counters. Written ONLY by ios/SimplePhone/QuoteCatalog.swift

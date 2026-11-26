@@ -232,7 +232,7 @@ public class LauncherNativeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LauncherNative")
 
-    Constants(["appGroupId": "group.com.guilherme44.simple-phone-rn"])
+    Constants(["appGroupId": "group.com.guilherme44.tsp"])
 
     Function("readConfigJSON") { () -> String? in ... }
   }
@@ -360,7 +360,7 @@ that multiple binaries signed by the same team can both open, provided each one 
 `com.apple.security.application-groups` entitlement naming that group.
 
 ```swift
-let defaults = UserDefaults(suiteName: "group.com.guilherme44.simple-phone-rn") ?? .standard
+let defaults = UserDefaults(suiteName: "group.com.guilherme44.tsp") ?? .standard
 ```
 
 Four things about that line are worth internalizing:
@@ -378,8 +378,8 @@ because the entitlement is verified before your code ever runs.
 
 **The id belongs to a team.** App Group ids are globally unique, and whoever registers one owns it.
 Moving this project from a free personal team to the paid Unio team meant a new group,
-`-rn` suffix and all: Apple will not issue `group.com.guilherme44.simple-phone` to a second team,
-and a process signed by one team cannot open another team's container. Changing team is changing
+`group.com.guilherme44.tsp`: Apple will not issue `group.com.guilherme44.simple-phone` to a second
+team, and a process signed by one team cannot open another team's container. Changing team is changing
 container, and the data does not follow on its own.
 
 **The string is written five times, and that is the cheaper option.** Both entitlements, plus a

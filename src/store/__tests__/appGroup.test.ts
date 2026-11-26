@@ -16,7 +16,7 @@ import { join } from 'path';
  * COUNTED: a new literal fails the count until it is added here on purpose, and
  * a drifted one stops matching and fails it too.
  */
-const GROUP = 'group.com.guilherme44.simple-phone-rn';
+const GROUP = 'group.com.guilherme44.tsp';
 
 const root = join(__dirname, '..', '..', '..');
 const source = (path: string): string => readFileSync(join(root, path), 'utf8');

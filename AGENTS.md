@@ -125,7 +125,7 @@ Byte-identical, non-negotiable. The JSON is what the old Swift app wrote; the Ap
 below.
 
 ```
-App Group:        group.com.guilherme44.simple-phone-rn
+App Group:        group.com.guilherme44.tsp
 UserDefaults key: launcher_config
 Signing team:     Unio Innovation Ltda, QLS3CMFZ92
 ```

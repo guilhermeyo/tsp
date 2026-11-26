@@ -5,7 +5,7 @@ enum AppGroup {
     /// Must equal both .entitlements plists and the copies in QuoteCatalog.swift
     /// and LauncherNativeModule.swift. src/store/__tests__/appGroup.test.ts
     /// checks all five, because a drift still builds, signs and runs.
-    static let id = "group.com.guilherme44.simple-phone-rn"
+    static let id = "group.com.guilherme44.tsp"
 }
 
 /// Single source of truth for the launcher config.

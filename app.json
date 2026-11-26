@@ -14,7 +14,7 @@
       "supportsTablet": false,
       "entitlements": {
         "com.apple.security.application-groups": [
-          "group.com.guilherme44.simple-phone-rn"
+          "group.com.guilherme44.tsp"
         ]
       }
     },

@@ -4,7 +4,7 @@
   <dict>
     <key>com.apple.security.application-groups</key>
     <array>
-      <string>group.com.guilherme44.simple-phone-rn</string>
+      <string>group.com.guilherme44.tsp</string>
     </array>
   </dict>
 </plist>
