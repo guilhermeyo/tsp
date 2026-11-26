@@ -159,7 +159,7 @@ export default function PhrasesScreen() {
               returnKeyType="done"
               onSubmitEditing={add}
             />
-            <Pressable onPress={add} disabled={!canAdd} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={add} disabled={!canAdd} hitSlop={8}>
               <Text
                 style={[styles.action, { color: canAdd ? colors.primary : secondaryLabel }]}
               >
@@ -188,6 +188,7 @@ export default function PhrasesScreen() {
             />
             {editingText !== null && (
               <Pressable
+                accessibilityRole="button"
                 onPress={() => {
                   setEditingText(null);
                   setDraft('');
@@ -232,6 +233,7 @@ export default function PhrasesScreen() {
                     modal for two fields would be more chrome than content.
                   */}
                   <Pressable
+                    accessibilityRole="button"
                     style={styles.quoteBlock}
                     onPress={() => {
                       setEditingText(item.text);
@@ -282,6 +284,7 @@ export default function PhrasesScreen() {
                       invites the tap that does nothing. */}
                   {!isBundledQuote(store.config.language, item.text) && (
                     <Pressable
+                      accessibilityRole="button"
                       onPress={() => {
                         // Leaving edit mode pointed at a line that no longer
                         // exists would strand the form: the save would find no

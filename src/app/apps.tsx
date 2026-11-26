@@ -113,7 +113,11 @@ export default function AppListScreen() {
           // Rendered even when the list is empty, where it toggles a mode with
           // nothing to show. That is the original's behavior, not an oversight.
           headerLeft: () => (
-            <Pressable onPress={() => setEditing((value) => !value)} hitSlop={8}>
+            <Pressable
+              onPress={() => setEditing((value) => !value)}
+              hitSlop={8}
+              accessibilityRole="button"
+            >
               <Text
                 style={[
                   styles.editLabel,
@@ -125,7 +129,12 @@ export default function AppListScreen() {
             </Pressable>
           ),
           headerRight: () => (
-            <Pressable onPress={() => openForm()} hitSlop={8} accessibilityLabel={s.a11yAddApp}>
+            <Pressable
+              onPress={() => openForm()}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={s.a11yAddApp}
+            >
               <SymbolView name="plus" size={22} tintColor={colors.primary} style={styles.icon} />
             </Pressable>
           ),

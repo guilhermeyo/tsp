@@ -129,7 +129,7 @@ export default function CatalogScreen() {
           // Cancel, and a chevron would read as "go back having applied
           // something", which is not what Cancel does here.
           headerLeft: () => (
-            <Pressable onPress={() => router.back()} hitSlop={12}>
+            <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
               <Text style={[styles.headerButton, { color: colors.accent }]}>{s.commonCancel}</Text>
             </Pressable>
           ),
@@ -162,6 +162,7 @@ export default function CatalogScreen() {
                       <View style={[styles.separator, { backgroundColor: colors.separator }]} />
                     )}
                     <Pressable
+                      accessibilityRole="button"
                       onPress={() => select(entry, name)}
                       style={({ pressed }) => [
                         styles.row,

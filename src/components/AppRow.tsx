@@ -117,6 +117,7 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
         // that is scrolling.
         onPress={onPress}
         onLayout={handleLayout}
+        accessibilityRole="button"
         // Opaque: this is what the red slides out from underneath.
         style={[styles.row, { backgroundColor: colors.card }]}
       >
@@ -124,7 +125,12 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
           // A pattern rather than a label plus the name: Japanese is verb-final,
           // so "Delete {name}" cannot be assembled by concatenation. The name
           // itself is the user's own text and is never translated.
-          <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel={s.a11yDeleteApp(app.name)}>
+          <Pressable
+            onPress={onDelete}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={s.a11yDeleteApp(app.name)}
+          >
             <SymbolView
               name="minus.circle.fill"
               size={22}
@@ -170,7 +176,12 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
           // `onPressIn`, not `onPress`: the grabber must take over the moment
           // the finger lands, or the drag would only begin after the finger
           // lifted. `drag()` is a no-op unless the list has `dragEnabled`.
-          <Pressable onPressIn={drag} hitSlop={8} accessibilityLabel={s.a11yReorderApp(app.name)}>
+          <Pressable
+            onPressIn={drag}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={s.a11yReorderApp(app.name)}
+          >
             <SymbolView
               name="line.3.horizontal"
               size={22}
@@ -226,7 +237,11 @@ function DeleteAction({ translation, peak, color, onPress }: DeleteActionProps) 
   );
 
   return (
-    <Pressable onPress={onPress} style={[styles.action, { backgroundColor: color }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[styles.action, { backgroundColor: color }]}
+    >
       <Text style={styles.actionLabel}>{s.commonDelete}</Text>
     </Pressable>
   );
