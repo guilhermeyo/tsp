@@ -174,7 +174,7 @@ wrong. They are the parts worth reading before changing anything.
 | The relay | A widget tap goes to the host app first, then forwards. Nothing avoids this. |
 | Own URL scheme | `simplephonern`, not `simplephone`, so the Swift original can coexist. |
 | Config as a JSON string | Never object bridging. Bridging coerces `true` to `1` and Swift then throws away every app you added, silently. |
-| App Group id in two files | Byte identical, or signing fails with an unrelated error. |
+| App Group id in five files | Byte identical in both entitlements, or signing fails with an unrelated error. Equal in three Swift files too, which a test checks. |
 | Widget `kind` string frozen | Renaming it blanks every widget already placed, permanently, with no migration API. |
 
 ## Tests
@@ -182,8 +182,8 @@ wrong. They are the parts worth reading before changing anything.
 `npx tsc --noEmit` and `npm test` both have to be clean before anything is called done. TypeScript is
 strict, with no `any` and no `@ts-ignore`.
 
-There are 257 tests, and the suite has an opinion about what deserves one. Everything worth testing
-here is a pure function, and the coverage concentrates on the four places where being wrong is
+There are 266 tests, and the suite has an opinion about what deserves one. Everything worth testing
+here is a pure function, and the coverage concentrates on the five places where being wrong is
 **silent** rather than loud:
 
 | Under test | What it costs to get wrong |
@@ -192,6 +192,7 @@ here is a pure function, and the coverage concentrates on the four places where 
 | language switching | every phrase you wrote, with no undo |
 | deep link parsing | a widget tap that opens nothing, or the wrong thing |
 | quote stats parsing | a settings screen that crashes on a stale blob |
+| the App Group id, all five copies | a widget frozen on the defaults while the app looks fine |
 
 Three rules keep it useful:
 

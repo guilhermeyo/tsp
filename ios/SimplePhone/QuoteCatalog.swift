@@ -11,6 +11,8 @@ import Foundation
 /// `quote_stats` is the mirror image: written only here, read by the module
 /// that feeds the Phrases screen.
 enum QuoteCatalog {
+  /// A literal and not `AppGroup.id`, which lives in the widget target. Kept
+  /// equal to it by src/store/__tests__/appGroup.test.ts.
   private static let appGroupId = "group.com.guilherme44.simple-phone-rn"
   private static let configKey = "launcher_config"
 

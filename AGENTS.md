@@ -264,7 +264,7 @@ of that traffic reaches its panels.
 
 `jest-expo`, in `src/**/__tests__/`. `npm test`, or `npm run test:watch`.
 
-Everything worth testing here is a pure function, and the suite covers the four
+Everything worth testing here is a pure function, and the suite covers the
 places where being wrong is SILENT rather than loud:
 
 | Under test | What it costs to get wrong |
@@ -273,6 +273,7 @@ places where being wrong is SILENT rather than loud:
 | `switchLanguageItems` | every phrase the user wrote, with no undo |
 | `parseTarget` | a widget tap opening nothing, or the wrong thing |
 | `parseQuoteCounts` | a settings screen crashing on a stale blob |
+| App Group id, all five copies | a widget frozen on the defaults while the app looks fine |
 | `RelayGate` (native) | a pinned cover with no way out: a launcher that never launches |
 | `RelayReturn` (native) | a missed phrase that cannot be recovered, or one offered forever |
 

@@ -2,11 +2,12 @@ import ExpoModulesCore
 import WidgetKit
 import UIKit
 
-// The two strings that make the whole thing work. They are duplicated in
-// ios/SimplePhoneWidget/ConfigStore.swift (which cannot import this module: a widget
-// extension is a separate binary and does not link the app's Expo modules) and
-// in the TypeScript store. If any of the three copies drifts by a single byte,
-// the app and the widget quietly stop seeing the same data.
+// The two strings that make the whole thing work. Both are duplicated in
+// ios/SimplePhoneWidget/ConfigStore.swift (a separate binary that does not link
+// the app's Expo modules) and ios/SimplePhone/QuoteCatalog.swift (Foundation
+// only, by rule), and the group id must also match both .entitlements plists.
+// If any copy drifts by a single byte, the app and the widget quietly stop
+// seeing the same data. src/store/__tests__/appGroup.test.ts compares the ids.
 private let appGroupId = "group.com.guilherme44.simple-phone-rn"
 private let configKey = "launcher_config"
 
