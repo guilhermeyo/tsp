@@ -72,13 +72,15 @@ struct LauncherWidgetView: View {
     /// `WeatherWidgetView.emptyMessage`, and for the same reasons — see the
     /// comment there for why it is `prefix(2)` and not `hasPrefix`.
     ///
-    /// "Simple Phone" is the brand and is not translated in any of the four.
+    /// "TSP" is the brand and is not translated in any of the four. It is the
+    /// name under the icon, so it is the one a reader can go and find; the
+    /// weather widget's empty label says the same.
     private static func emptyMessage(language: String) -> String {
         switch language.lowercased().prefix(2) {
-        case "pt": return "Adicione apps no Simple Phone"
-        case "es": return "Añade apps en Simple Phone"
-        case "ja": return "Simple Phoneでアプリを追加"
-        default: return "Add apps in Simple Phone"
+        case "pt": return "Adicione apps no TSP"
+        case "es": return "Añade apps en TSP"
+        case "ja": return "TSPでアプリを追加"
+        default: return "Add apps in TSP"
         }
     }
 }

@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import { stringsFor } from '..';
 import { en } from '../en';
 import { es } from '../es';
@@ -114,5 +117,34 @@ describe('catalogs', () => {
       const own = RAW[language];
       expect(Object.values(own)).not.toContain(LANGUAGE_LABELS[language]);
     }
+  });
+});
+
+/**
+ * The launcher widget's empty label is drawn in another process, from a Swift
+ * switch that cannot read these catalogs, and the in-app preview draws the
+ * catalog's copy right above where the user is editing. A drift is the preview
+ * disagreeing with the home screen behind it.
+ */
+describe('widgetLauncherEmpty', () => {
+  const swift = readFileSync(
+    join(__dirname, '..', '..', '..', 'ios', 'SimplePhoneWidget', 'WidgetViews.swift'),
+    'utf8'
+  );
+  const cases: Record<string, string> = Object.fromEntries(
+    Array.from(swift.matchAll(/(case "(\w\w)"|default): return "([^"]*)"/g), (match) => [
+      match[2] ?? 'default',
+      match[3] ?? '',
+    ])
+  );
+  const swiftFor: Record<AppLanguage, string | undefined> = {
+    'pt-BR': cases.pt,
+    en: cases.default,
+    es: cases.es,
+    ja: cases.ja,
+  };
+
+  it.each(APP_LANGUAGES)('%s matches the Swift twin word for word', (language) => {
+    expect(stringsFor(language).widgetLauncherEmpty).toBe(swiftFor[language]);
   });
 });

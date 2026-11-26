@@ -102,7 +102,7 @@ export const ptBR: Strings = {
   notFoundLink: (app) => `Voltar ao ${app}`,
 
   // Gêmea de ios/SimplePhoneWidget/WidgetViews.swift. Byte a byte.
-  widgetLauncherEmpty: 'Adicione apps no Simple Phone',
+  widgetLauncherEmpty: 'Adicione apps no TSP',
 
   fontLabels: {
     monospaced: 'Monoespaçada',
