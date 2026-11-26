@@ -72,6 +72,21 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
   }
 
+  /// The scene is gone, though the process may not be: UIKit can disconnect a
+  /// background scene to reclaim memory and connect a new one later. Its
+  /// windows will never be on screen again, so nothing may keep using them.
+  /// The cover least of all: a warm relay reuses the cover it finds, and one
+  /// left on this scene would be drawn nowhere while the app list shows.
+  func sceneDidDisconnect(_ scene: UIScene) {
+    QuoteScreen.detach()
+    // Frees React Native's surface for the window the next scene builds.
+    window?.rootViewController = nil
+    if app?.window === window {
+      app?.window = nil
+    }
+    window = nil
+  }
+
   func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
     app?.forwardToLinking(userActivity)
   }

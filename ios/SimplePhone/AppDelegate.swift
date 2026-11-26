@@ -168,15 +168,31 @@ class AppDelegate: ExpoAppDelegate {
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  /// What the first start put in its window: React Native's one `main`
+  /// surface, kept for a scene that reconnects.
+  private var rootViewController: UIViewController?
+
   /// Called by `SceneDelegate` once there is a window, which under the scene
-  /// lifecycle is the earliest one can exist. `extra` carries what UIKit used
-  /// to put in launchOptions and now delivers to the scene.
+  /// lifecycle is the earliest one can exist. `extra` carries what the scene
+  /// delivered for launchOptions: the launch URL, a user activity.
+  ///
+  /// ONCE per process. UIKit can disconnect a background scene and connect a
+  /// new one without ending the process, and starting again would mount a
+  /// second `main` surface: the host is shared, the React tree is not, so every
+  /// effect in the app (the config load and save among them) would run twice.
+  /// A reconnect gets the surface that already exists.
   func startReactNative(in window: UIWindow, adding extra: [UIApplication.LaunchOptionsKey: Any]) {
+    if let rootViewController {
+      window.rootViewController = rootViewController
+      window.makeKeyAndVisible()
+      return
+    }
     let options = (launchOptions ?? [:]).merging(extra) { _, scene in scene }
     reactNativeFactory?.startReactNative(
       withModuleName: "main",
       in: window,
       launchOptions: options.isEmpty ? nil : options)
+    rootViewController = window.rootViewController
   }
 
   /// A URL that is not a relay, taking the path `application(_:open:options:)`

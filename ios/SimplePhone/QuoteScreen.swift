@@ -469,6 +469,18 @@ enum QuoteScreen {
     hostWindow?.makeKey()
   }
 
+  /// The scene the cover and the host window belonged to has disconnected, so
+  /// neither will be drawn again. Dropped as if the process had ended, the case
+  /// every rule here already handles: the next relay starts cold, and nothing
+  /// is resumed or owed back on a cover that no longer exists.
+  static func detach() {
+    relayInFlight = false
+    delivery.finished()
+    hostWindow = nil
+    pendingReturn.clear()
+    dismiss()
+  }
+
   /// Forced teardown for the one case that must not wait for a foregrounding:
   /// the target refused to open, so the app is staying put and the alert has to
   /// be visible and tappable.
