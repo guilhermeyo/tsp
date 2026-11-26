@@ -182,7 +182,7 @@ wrong. They are the parts worth reading before changing anything.
 `npx tsc --noEmit` and `npm test` both have to be clean before anything is called done. TypeScript is
 strict, with no `any` and no `@ts-ignore`.
 
-There are 266 tests, and the suite has an opinion about what deserves one. Everything worth testing
+There are 267 tests, and the suite has an opinion about what deserves one. Everything worth testing
 here is a pure function, and the coverage concentrates on the five places where being wrong is
 **silent** rather than loud:
 
@@ -192,7 +192,7 @@ here is a pure function, and the coverage concentrates on the five places where 
 | language switching | every phrase you wrote, with no undo |
 | deep link parsing | a widget tap that opens nothing, or the wrong thing |
 | quote stats parsing | a settings screen that crashes on a stale blob |
-| the App Group id, all five copies | a widget frozen on the defaults while the app looks fine |
+| the App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero, while the app looks fine |
 
 Three rules keep it useful:
 
@@ -460,9 +460,9 @@ another. On a phone that has the free-team build, the order is:
 Uninstalling the last app in a group deletes that group's container. Step 1 can only be skipped if the
 old Swift app, which shares the old group, is still installed on the same phone.
 
-### Byte-identical in two places
+### Byte-identical in two plists, equal in three Swift files
 
-The group id appears literally in two files and must match exactly. A stray space fails signing,
+The group id must match exactly in the two entitlements. A stray space fails signing,
 usually with a message that does not mention the group at all:
 
 - `ios/SimplePhone/SimplePhone.entitlements`
@@ -482,7 +482,8 @@ Both must print the same single-element array.
 The id is also a Swift literal in `ConfigStore.swift` (the widget), `QuoteCatalog.swift` (the app)
 and `LauncherNativeModule.swift` (the Expo module). A drift there is worse than a stray space in a
 plist, because nothing fails: the build signs, runs, and the widget stops seeing the app.
-`src/store/__tests__/appGroup.test.ts` compares all five. Why they are not one shared constant is in
+`src/store/__tests__/appGroup.test.ts` compares all five, and counts the copies of `launcher_config`
+and `quote_stats` the same way. Why they are not one shared constant is in
 `docs/native-notes.md`, "App Groups from the native side".
 
 ### The free-team history, told honestly
@@ -596,8 +597,9 @@ private static func rawData() -> Data? {
 }
 ```
 
-So a config in the old app's `Data` form still loads, which matters now that the App Group changed:
-a value copied over verbatim from the old container is exactly that form. Open the app once and the
+So a value copied over verbatim from the old container loads whichever form it is in, which matters
+now that the App Group changed: `Data` from the old Swift app, a String from a free-team build of this
+one. Open the app once and the
 first save rewrites the key as a String from then on. No migration code, no version field, no
 one-shot upgrade path to maintain.
 

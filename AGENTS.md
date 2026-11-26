@@ -156,7 +156,8 @@ plutil -p ios/SimplePhoneWidget/SimplePhoneWidget.entitlements
 
 It is also a Swift literal in `ConfigStore.swift`, `QuoteCatalog.swift` and
 `LauncherNativeModule.swift`. A drift there does not fail signing: the build runs and the widget
-stops seeing the app. `src/store/__tests__/appGroup.test.ts` checks all five copies.
+stops seeing the app. `src/store/__tests__/appGroup.test.ts` checks all five copies, and counts the
+`launcher_config` and `quote_stats` literals too.
 
 The group was `group.com.guilherme44.simple-phone` until signing moved from the free personal team
 to the paid Unio team. App Group ids are globally unique and owned by the team that registered them,
@@ -298,7 +299,7 @@ places where being wrong is SILENT rather than loud:
 | `switchLanguageItems` | every phrase the user wrote, with no undo |
 | `parseTarget` | a widget tap opening nothing, or the wrong thing |
 | `parseQuoteCounts` | a settings screen crashing on a stale blob |
-| App Group id, all five copies | a widget frozen on the defaults while the app looks fine |
+| App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero |
 | `RelayGate` (native) | a pinned cover with no way out: a launcher that never launches |
 | `RelayReturn` (native) | a missed phrase that cannot be recovered, or one offered forever |
 
