@@ -43,13 +43,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
       // Handed to React Native too, so `Linking.getInitialURL()` reports a
       // launch URL. That includes a relay URL, which JavaScript must therefore
       // never act on: see the note at the top of `src/app/_layout.tsx`.
+      // launchOptions holds one URL, so only one of them can be the initial.
       launchOptions[.url] = context.url
       if let source = context.options.sourceApplication {
         launchOptions[.sourceApplication] = source
       }
-      if !Relay.handle(context.url, window: window) {
-        app?.forwardToLinking(context.url, options: Self.openOptions(context))
-      }
+    }
+    // Every context, the way `scene(_:openURLContexts:)` treats a warm launch.
+    // A widget tap delivers exactly one; the loop is so the two entry points
+    // cannot disagree about a second.
+    for context in connectionOptions.urlContexts where !Relay.handle(context.url, window: window) {
+      app?.forwardToLinking(context.url, options: Self.openOptions(context))
     }
     if let activity = connectionOptions.userActivities.first {
       // The dictionary an app-delegate launch carries for Handoff, Spotlight or
