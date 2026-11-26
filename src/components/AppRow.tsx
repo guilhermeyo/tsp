@@ -84,7 +84,7 @@ export function AppRow({ app, editing, onPress, onDelete }: AppRowProps) {
     // A full swipe deletes with no confirmation and no undo, exactly like the
     // partial swipe's Delete button and the edit-mode minus. All three delete
     // paths in the original are unconfirmed; do not add an Alert to any of them.
-    if (peakSwipe.value >= rowWidth.current * FULL_SWIPE_RATIO) {
+    if (peakSwipe.get() >= rowWidth.current * FULL_SWIPE_RATIO) {
       onDelete();
     }
   }
@@ -206,18 +206,21 @@ function DeleteAction({ translation, peak, color, onPress }: DeleteActionProps) 
   // on its own and the label needs no plumbing through `renderRightActions`.
   const s = useStrings();
 
+  // `get()` and `set()` rather than `.value`, which is Reanimated's API for
+  // code the React Compiler sees: a prop written through `.value` reads to the
+  // compiler as a mutated prop.
   useAnimatedReaction(
-    () => translation.value,
+    () => translation.get(),
     (current) => {
       const dragged = -current;
       if (dragged <= 0) {
         // Back at rest. Resetting on the UI thread, rather than from a JS-side
         // gesture callback, keeps the peak from carrying into the next swipe.
-        peak.value = 0;
+        peak.set(0);
         return;
       }
-      if (dragged > peak.value) {
-        peak.value = dragged;
+      if (dragged > peak.get()) {
+        peak.set(dragged);
       }
     }
   );

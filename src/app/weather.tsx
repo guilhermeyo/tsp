@@ -71,41 +71,46 @@ export default function WeatherScreen() {
   const [query, setQuery] = useState('');
   /** Guards the one-shot seed below against Fast Refresh and remounts. */
   const seeded = useRef(false);
-  const [search, setSearch] = useState<SearchState>({ status: 'idle' });
 
   /**
-   * Which request the screen is currently showing. Every keystroke claims a new
-   * number, and a response whose number is stale is dropped: without it, a slow
-   * answer for "Sa" can land after a fast one for "Sao Paulo" and replace it.
+   * The last answer the city search gave, and which query it answered. What is
+   * on screen is DERIVED from it: an empty field is idle, and a query whose
+   * answer has not arrived yet is searching. A response is stored only while
+   * its effect is still current, so a slow answer for "Sa" landing after a fast
+   * one for "Sao Paulo" is dropped by the cleanup rather than replacing it.
    */
-  const requestId = useRef(0);
+  const trimmed = query.trim();
+  const searchKey = `${language}:${trimmed}`;
+  const [answer, setAnswer] = useState<{ key: string; search: SearchState } | null>(null);
 
   useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed === '') {
-      // Also invalidates anything in flight, so clearing the field cannot be
-      // undone a second later by a response that was already on its way.
-      requestId.current += 1;
-      setSearch({ status: 'idle' });
-      return;
-    }
-
-    const id = (requestId.current += 1);
-    setSearch({ status: 'searching' });
-
+    if (trimmed === '') return;
+    let cancelled = false;
     const timer = setTimeout(() => {
       void searchPlaces(trimmed, language).then((outcome) => {
-        if (requestId.current !== id) return;
-        setSearch(
-          outcome.status === 'failed'
-            ? { status: 'failed' }
-            : { status: 'done', places: outcome.places }
-        );
+        if (cancelled) return;
+        setAnswer({
+          key: `${language}:${trimmed}`,
+          search:
+            outcome.status === 'failed'
+              ? { status: 'failed' }
+              : { status: 'done', places: outcome.places },
+        });
       });
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
-  }, [query, language]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [trimmed, language]);
+
+  const search: SearchState =
+    trimmed === ''
+      ? { status: 'idle' }
+      : answer?.key === searchKey
+        ? answer.search
+        : { status: 'searching' };
 
   /**
    * Seed a city the first time this screen is opened with none set.
@@ -139,8 +144,8 @@ export default function WeatherScreen() {
       longitude: roundCoordinate(place.longitude),
       placeName: place.name,
     });
-    // Emptying the field runs the effect above, which clears the result list
-    // and invalidates the in-flight request.
+    // Emptying the field clears the result list, and the effect's cleanup
+    // drops any answer still in flight.
     setQuery('');
     Keyboard.dismiss();
   }

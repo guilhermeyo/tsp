@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -34,8 +34,10 @@ export function SegmentedControl<T extends string>({
   const selected = Math.max(0, options.indexOf(value));
 
   // Driven in segment INDEX units, so the interpolation below survives a layout
-  // change without needing to be rebuilt.
-  const position = useRef(new Animated.Value(selected)).current;
+  // change without needing to be rebuilt. A lazy `useState` rather than
+  // `useRef(...).current`: the React Compiler is on, and it may memoize around
+  // a ref read during render.
+  const [position] = useState(() => new Animated.Value(selected));
 
   useEffect(() => {
     Animated.timing(position, {

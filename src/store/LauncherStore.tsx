@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { consumeQuotesUpgrade, loadConfig, saveConfig } from './configStore';
 
 import { switchLanguageApps } from '@/domain/bundledDefaults';
-import { BUNDLED_QUOTES, switchLanguageItems } from '@/domain/quotes';
+import { switchLanguageItems } from '@/domain/quotes';
 import type { QuoteDuration } from '@/domain/quotes';
 import type {
   AppLanguage,
