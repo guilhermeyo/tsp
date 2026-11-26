@@ -25,8 +25,11 @@ the build is uploadable; see "Verified" at the end.
 **Why the bundle id changed now.** The app shipped to devices as `com.guilherme44.simple-phone-rn`,
 named after the React Native port rather than the product. Nothing was published under it, so this
 is the last moment the change is free: after the first upload the bundle id is permanent. The App
-Group did not change, which is what lets a phone carrying the old build hand its data to the new
-one (both are signed by the same team, so both can open the group).
+Group did not change from the Unio development build (`com.guilherme44.simple-phone-rn`, signed by
+Unio), which is what lets a phone carrying that build hand its data to the new one: both are signed
+by the same team, so both can open the group. A free-team build from before the move to Unio uses
+`group.com.guilherme44.simple-phone` and cannot share anything with this one; see the README,
+"Installing over the free-team build".
 
 **Why iOS 17.** `containerBackground(for: .widget)` and `contentMarginsDisabled()` are iOS 17 APIs
 and the widget is built on both (`docs/native-notes.md`, part 1), and the Expo module's
@@ -129,7 +132,7 @@ iOS always opens a widget's own app before the app you tapped. TSP fills that mo
 Touch the screen and the phrase waits for you. Drag down to keep it. Drag sideways to go on.
 
 IT ASKS FOR NOTHING
-No account, no ads, no tracking, no location permission. Your list stays on your phone. The forecast comes from Open-Meteo, for the city you type.
+No account, no ads, no tracking, no location permission. Your list stays on your phone. The forecast comes from Open-Meteo, for the city you choose: TSP can suggest one from your network, never from GPS.
 
 FOUR LANGUAGES
 English, Português, Español and 日本語: the interface, the names of the bundled apps, the phrases and the weekday names in the weather widget.
@@ -152,7 +155,7 @@ O iOS sempre abre o app do widget antes do app que você tocou. O TSP preenche e
 Toque na tela e a frase espera por você. Arraste para baixo para guardá-la. Arraste para o lado para seguir.
 
 NÃO PEDE NADA
-Sem conta, sem anúncios, sem rastreamento, sem permissão de localização. A sua lista fica no seu celular. A previsão vem do Open-Meteo, para a cidade que você digitar.
+Sem conta, sem anúncios, sem rastreamento, sem permissão de localização. A sua lista fica no seu celular. A previsão vem do Open-Meteo, para a cidade que você escolher: o TSP pode sugerir uma a partir da sua rede, nunca do GPS.
 
 QUATRO IDIOMAS
 Português, English, Español e 日本語: a interface, os nomes dos apps sugeridos, as frases e os dias da semana no widget do tempo.
@@ -202,9 +205,10 @@ address. A draft of the privacy page is below.
 ### Content rights
 
 "Does your app contain, show, or access third-party content?" **Yes**: forecast data from
-Open-Meteo, used under CC BY 4.0 and attributed in the app's hub, and short quotations, each
-attributed to its author. Then answer that you have the rights to use it. The quotations are the
-one item worth a second look by the owner before submitting.
+Open-Meteo, whose DATA is CC BY 4.0 and attributed in the app's hub, and short quotations, each
+attributed to its author. Then answer that you have the rights to use it. Two items need the
+owner's decision before that answer is true: the quotations, and the terms of the free weather API,
+which are a separate question from the data's licence (see "Review risks").
 
 ---
 
@@ -343,10 +347,10 @@ Paste into App Review Information > Notes:
 TSP is a minimal home-screen launcher. The product is the widget; the app is the editor for it. There is no account, no sign-in and no purchase.
 
 To review:
-1. Open TSP once. It seeds a short list of apps (Messages, WhatsApp, Waze, Music) named in the device's language.
+1. Open TSP once. It seeds a short list of apps (messages, whatsapp, waze, music) named in the device's language.
 2. Long-press the home screen, tap Edit, then Add Widget, and choose TSP. Add "TSP - The Simple Phone" in any size and, optionally, "TSP - Weather" (medium).
-3. Tap a name in the widget. iOS always opens a widget's own app before anything else, so TSP appears for a moment, shows a short phrase, and then opens the app the name points to. This is how every widget that launches other apps works; TSP fills that moment with the phrase. Touching the phrase pauses it, dragging down keeps it on screen, dragging sideways continues.
-4. If the target app is not installed on the review device (WhatsApp or Waze, for example), TSP says so in an alert. Messages and Music open on any iPhone.
+3. Tap "messages" in the widget first: Messages is on every iPhone. iOS always opens a widget's own app before anything else, so TSP appears for a moment, shows a short phrase, and then opens the app the name points to. This is how every widget that launches other apps works; TSP fills that moment with the phrase. Touching the phrase pauses it, dragging down keeps it on screen, dragging sideways continues.
+4. A row whose app is not installed on the review device (WhatsApp or Waze, for example) shows an alert saying so, by design. Music opens too unless it was deleted from the device.
 
 In the app: Apps (add, rename, reorder, delete, or choose from a catalog of common apps), Weather (type a city; data from Open-Meteo, attributed on the first screen), Phrases, Appearance and Language.
 ```
@@ -357,23 +361,30 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 
 ## What is left, and only the owner can do it
 
-1. **Publish the two pages** (support and privacy) and put their URLs in App Store Connect.
-2. **Agreements.** In App Store Connect > Business, confirm the Apple Developer Program License
+1. **Settle the weather API terms** (see "Review risks"): ask Open-Meteo whether a free, ad-free
+   app published by a company qualifies for the free API, or budget for its paid API; and read the
+   ipwho.is and geojs.io free-tier terms. Do this before submitting, not after launch.
+2. **Publish the two pages** (support and privacy) and put their URLs in App Store Connect.
+3. **Agreements.** In App Store Connect > Business, confirm the Apple Developer Program License
    Agreement is accepted for the Unio account. A free app needs nothing else (no Paid Apps
    agreement, no tax or banking forms).
-3. **Create the app record.** Apps > + > New App: platform iOS, name `TSP: The Simple Phone`,
+4. **Create the app record.** Apps > + > New App: platform iOS, name `TSP: The Simple Phone`,
    primary language English (U.S.), bundle id `com.guilherme44.tsp` (Xcode registered it on the
    first signed build), SKU `tsp-ios`, full access.
-4. **Upload build 1.0.0 (1).** Xcode > Window > Organizer > the archive > Distribute App > App Store
+5. **Upload build 1.0.0 (1).** Xcode > Window > Organizer > the archive > Distribute App > App Store
    Connect > Upload. Wait for processing (usually under half an hour).
-5. **TestFlight, internal.** Install the processed build from TestFlight on a phone, place the
-   widget, tap a row. This is the first time the App Store signature meets the App Group on a real
-   device; a development build proved the rest.
-6. **Fill the version page** with everything above: screenshots, promotional text, description,
+6. **TestFlight, internal.** Install the processed build from TestFlight on a phone, place the
+   widget from the NEW app, tap a row. This is the first time the App Store signature meets the App
+   Group on a real device; a development build proved the rest. Also check the relay allowance
+   both ways, which no device has run yet: open
+   `simplephonern://open?u=ichat%3A%2F%2F` (Messages opens behind a phrase) and
+   `simplephonern://open?u=https%3A%2F%2Fexample.com` (TSP opens, Safari does not), for example
+   from a note or with `xcrun devicectl device process launch --payload-url ...`.
+7. **Fill the version page** with everything above: screenshots, promotional text, description,
    keywords, URLs, copyright, the build, age rating, App Privacy, review notes. Add the pt-BR
    localization with its own text and screenshots.
-7. **Pricing and Availability**: Free. Untick Mac (Apple silicon) and Apple Vision Pro.
-8. **Submit for review.** Choose manual release if you want to pick the day.
+8. **Pricing and Availability**: Free. Untick Mac (Apple silicon) and Apple Vision Pro.
+9. **Submit for review.** Choose manual release if you want to pick the day.
 
 ### Review risks, honestly
 
@@ -383,10 +394,21 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 - **The host-app flash** on every widget tap is unavoidable (README, "The relay story"). The notes
   explain it before the reviewer can read it as a bug.
 - **Undocumented schemes.** `photos-redirect://` and `calshow://` are in the catalog (never in the
-  defaults). Launchers on the store use them, and they are not the private Settings scheme Apple
+  defaults). They are in common use by launchers, and they are not the private Settings scheme Apple
   names in its rejections, but if a review objects to them, deleting those two catalog entries in
   `src/domain/catalog.ts` is the whole fix. `App-Prefs://` is already gone from everything that
   ships, and a test keeps it out.
+- **The weather API's terms, not App Review's.** Open-Meteo's data is CC BY 4.0 and attributed,
+  but its free API is for non-commercial use only, with "private or non-profit websites or apps
+  that do not have subscriptions or advertising" as its examples, and this build is published by a
+  company. That is an exposure from the day the app ships, not a rejection risk. Either get
+  Open-Meteo's confirmation that a free, ad-free app qualifies, or move to their paid API (the
+  `customer-api.open-meteo.com` host and a key, in `WeatherService.swift`, `geocoding.ts` and
+  `WeatherPreviewCard.tsx`). The IP lookups, `ipwho.is` and `get.geojs.io`, have free-tier terms of
+  their own that were not confirmed; dropping the first-city guess removes both.
+- **A refused relay is silent.** A widget row tapped in the seconds after it was edited or deleted,
+  while the widget still draws the old one, opens TSP instead of the old target
+  (`docs/native-notes.md`, "Who the relay answers"). Rare, and deliberate.
 
 ---
 
