@@ -349,7 +349,7 @@ TSP is a minimal home-screen launcher. The product is the widget; the app is the
 To review:
 1. Open TSP once. It seeds a short list of apps (messages, whatsapp, waze, music) named in the device's language.
 2. Long-press the home screen, tap Edit, then Add Widget, and choose TSP. Add "TSP - The Simple Phone" in any size and, optionally, "TSP - Weather" (medium).
-3. Tap "messages" in the widget first: Messages is on every iPhone. iOS always opens a widget's own app before anything else, so TSP appears for a moment, shows a short phrase, and then opens the app the name points to. This is how every widget that launches other apps works; TSP fills that moment with the phrase. Touching the phrase pauses it, dragging down keeps it on screen, dragging sideways continues.
+3. Tap "messages" in the widget first (or its name in the device's language: "mensagens", "mensajes", "メッセージ"): Messages is on every iPhone. iOS always opens a widget's own app before anything else, so TSP appears for a moment, shows a short phrase, and then opens the app the name points to. This is how every widget that launches other apps works; TSP fills that moment with the phrase. Touching the phrase pauses it, dragging down keeps it on screen, dragging sideways continues.
 4. A row whose app is not installed on the review device (WhatsApp or Waze, for example) shows an alert saying so, by design. Music opens too unless it was deleted from the device.
 
 In the app: Apps (add, rename, reorder, delete, or choose from a catalog of common apps), Weather (type a city; data from Open-Meteo, attributed on the first screen), Phrases, Appearance and Language.
@@ -371,8 +371,11 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 4. **Create the app record.** Apps > + > New App: platform iOS, name `TSP: The Simple Phone`,
    primary language English (U.S.), bundle id `com.guilherme44.tsp` (Xcode registered it on the
    first signed build), SKU `tsp-ios`, full access.
-5. **Upload build 1.0.0 (1).** Xcode > Window > Organizer > the archive > Distribute App > App Store
-   Connect > Upload. Wait for processing (usually under half an hour).
+5. **Archive, then upload build 1.0.0 (1).** Archive from the commit you are submitting, at least
+   the one named under "Verified" below, with the commands under "Releasing a new version". Do not
+   upload an older archive: `/tmp` does not survive a reboot, and an archive from before the last
+   native change is not the reviewed source. Then Xcode > Window > Organizer > that archive >
+   Distribute App > App Store Connect > Upload. Wait for processing (usually under half an hour).
 6. **TestFlight, internal.** Install the processed build from TestFlight on a phone, place the
    widget from the NEW app, tap a row. This is the first time the App Store signature meets the App
    Group on a real device; a development build proved the rest. Also check the relay allowance
