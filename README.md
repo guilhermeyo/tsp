@@ -723,7 +723,7 @@ and team on both the app and `PlugIns/SimplePhoneWidget.appex`.
 The first such build crashed at launch on the device: Xcode 27's SDK requires the UIScene lifecycle
 (`docs/native-notes.md`, "The scene lifecycle"). With it adopted, a Release build launches on the
 iOS 27.2 simulator, and the same build without the scene manifest reproduces the device crash there.
-Launching it on the device, and a real widget tap, are still to be confirmed.
+The launch on the device is confirmed. A real widget tap remains to be checked.
 
 **A widget extension was confirmed to build, embed and launch on this exact stack**, first under CNG
 and then again after the conversion to bare. `@bacons/apple-targets` issue #194 ("Adding a Widget
