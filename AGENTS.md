@@ -121,11 +121,13 @@ There is no migration API.
 
 ## The data contract
 
-Byte-identical, non-negotiable. It is what the old Swift app wrote.
+Byte-identical, non-negotiable. The JSON is what the old Swift app wrote; the App Group is not, see
+below.
 
 ```
-App Group:        group.com.guilherme44.simple-phone
+App Group:        group.com.guilherme44.simple-phone-rn
 UserDefaults key: launcher_config
+Signing team:     Unio Innovation Ltda, QLS3CMFZ92
 ```
 
 ```json
@@ -151,6 +153,15 @@ signing with a message that does not mention the group:
 plutil -p ios/SimplePhone/SimplePhone.entitlements
 plutil -p ios/SimplePhoneWidget/SimplePhoneWidget.entitlements
 ```
+
+It is also a Swift literal in `ConfigStore.swift`, `QuoteCatalog.swift` and
+`LauncherNativeModule.swift`. A drift there does not fail signing: the build runs and the widget
+stops seeing the app. `src/store/__tests__/appGroup.test.ts` checks all five copies.
+
+The group was `group.com.guilherme44.simple-phone` until signing moved from the free personal team
+to the paid Unio team. App Group ids are globally unique and owned by the team that registered them,
+so Unio cannot have that one. It stays with the free-team builds and the old Swift app. No process
+signed by Unio can open it, so do not write code that tries to read it.
 
 ---
 
@@ -326,8 +337,9 @@ Exercise the relay route without a widget:
 xcrun simctl openurl booted 'simplephonern://open?u=App-Prefs%3A%2F%2F'
 ```
 
-Free personal team, so: 7-day provisioning expiry (the app stops launching roughly weekly, rebuild
-and reinstall), 10 App IDs total with app plus widget consuming two per cycle, 3 registered devices.
+Signed by the paid Unio Innovation team (`QLS3CMFZ92`), automatic signing. The free personal team
+limits (7-day provisioning expiry, 10 App IDs, 3 devices) no longer apply; a development profile now
+lasts a year.
 
 ---
 

@@ -419,9 +419,10 @@ tidying up a `catch` block.
 ## The App Group story
 
 ```
-App Group id:      group.com.guilherme44.simple-phone
+App Group id:      group.com.guilherme44.simple-phone-rn
 UserDefaults key:  launcher_config
 Value:             one JSON string (UTF-8)
+Signing team:      Unio Innovation Ltda (QLS3CMFZ92)
 ```
 
 An App Group is a shared container: a `UserDefaults` suite (and a shared filesystem directory) that
@@ -430,9 +431,21 @@ between the app and the widget. There is no IPC, no notification, no shared memo
 JSON, calls `WidgetCenter.reloadAllTimelines()`, and the extension reads that JSON the next time the
 system wakes it.
 
-Note that the group id keeps the **old** `simple-phone` suffix even though this app's bundle id is
-`com.guilherme44.simple-phone-rn`. That is deliberate: it is what lets a phone carrying the old
-app's data keep it.
+### Why the id changed
+
+Until November 2026 the group was `group.com.guilherme44.simple-phone`, the old Swift app's, kept on
+purpose so that a phone carrying that app's data would keep it. That worked because both apps were
+signed by the same free personal team, `2L3TMGME4A`.
+
+Signing then moved to the paid Unio Innovation team, which ends the 7-day expiry. App Group ids are
+globally unique and belong to the team that registered them, so Unio cannot claim the old one. Apple
+answers "An Application Group with Identifier 'group.com.guilherme44.simple-phone' is not
+available". The group is now `group.com.guilherme44.simple-phone-rn`, matching the bundle id.
+
+The old id stays where it was: with the free-team builds of this app and with the old Swift app. A
+process signed by Unio cannot open that container at all, so no code here tries to read it. Existing
+data is copied into the new container once, by hand. The key, the JSON and every other key in the
+suite (`quote_stats`, `weather_cache`) are unchanged.
 
 ### Byte-identical in two places
 
@@ -453,7 +466,16 @@ plutil -p ios/SimplePhoneWidget/SimplePhoneWidget.entitlements
 
 Both must print the same single-element array.
 
+The id is also a Swift literal in `ConfigStore.swift` (the widget), `QuoteCatalog.swift` (the app)
+and `LauncherNativeModule.swift` (the Expo module). A drift there is worse than a stray space in a
+plist, because nothing fails: the build signs, runs, and the widget stops seeing the app.
+`src/store/__tests__/appGroup.test.ts` compares all five. Why they are not one shared constant is in
+`docs/native-notes.md`, "App Groups from the native side".
+
 ### The free-team history, told honestly
+
+History now: the app is signed by the Unio team, so none of this applies to current builds. It stays
+because it is the only first-hand record here of a free team signing App Groups.
 
 This repo's `AGENTS.md` asserted for a long time that a free Apple personal team **cannot** sign App
 Groups on iOS, and that device signing fails outright. Both `entitlements:` blocks in the old
@@ -495,11 +517,14 @@ So if the widget shows the five stock Portuguese entries while your app shows yo
 debug the JSON. Check the entitlements first. And do not delete the `?? .standard` fallback: without
 it the app crashes on a signing tier where it would otherwise work.
 
-### Free personal team costs (unchanged)
+### Free personal team costs (no longer apply)
 
-- **7-day provisioning expiry.** The app stops launching roughly weekly. The fix is rebuild and
+These held while the app was signed by `2L3TMGME4A`. Under the Unio team a development profile lasts
+a year, and the App ID and device limits are the paid program's.
+
+- **7-day provisioning expiry.** The app stopped launching roughly weekly. The fix was rebuild and
   reinstall, not a code change.
-- **10 App IDs total**, and app plus widget consume **two slots per cycle**.
+- **10 App IDs total**, and app plus widget consumed **two slots per cycle**.
 - **3 registered devices.**
 
 ---
@@ -558,8 +583,9 @@ private static func rawData() -> Data? {
 }
 ```
 
-So a phone that already has the old app's config keeps its apps. Install the port, open it once, and
-the first save rewrites the key as a String from then on. No migration code, no version field, no
+So a config in the old app's `Data` form still loads, which matters now that the App Group changed:
+a value copied over verbatim from the old container is exactly that form. Open the app once and the
+first save rewrites the key as a String from then on. No migration code, no version field, no
 one-shot upgrade path to maintain.
 
 ### Never write config through an object-bridging API

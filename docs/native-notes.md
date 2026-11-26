@@ -232,7 +232,7 @@ public class LauncherNativeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LauncherNative")
 
-    Constants(["appGroupId": "group.com.guilherme44.simple-phone"])
+    Constants(["appGroupId": "group.com.guilherme44.simple-phone-rn"])
 
     Function("readConfigJSON") { () -> String? in ... }
   }
@@ -360,10 +360,10 @@ that multiple binaries signed by the same team can both open, provided each one 
 `com.apple.security.application-groups` entitlement naming that group.
 
 ```swift
-let defaults = UserDefaults(suiteName: "group.com.guilherme44.simple-phone") ?? .standard
+let defaults = UserDefaults(suiteName: "group.com.guilherme44.simple-phone-rn") ?? .standard
 ```
 
-Two things about that line are worth internalizing:
+Four things about that line are worth internalizing:
 
 **The initializer returns an optional, and `nil` is not an error you can inspect.** It fails when the
 suite name is malformed, or the process is not entitled to that group. You get `nil`. No `Error`, no
@@ -375,6 +375,20 @@ signature by the provisioning profile. You cannot check for it, request it, or r
 If the build was signed without it, the running binary simply cannot see the container, forever.
 This is the shape of most iOS capability failures: things degrade to silence rather than erroring,
 because the entitlement is verified before your code ever runs.
+
+**The id belongs to a team.** App Group ids are globally unique, and whoever registers one owns it.
+Moving this project from a free personal team to the paid Unio team meant a new group,
+`-rn` suffix and all: Apple will not issue `group.com.guilherme44.simple-phone` to a second team,
+and a process signed by one team cannot open another team's container. Changing team is changing
+container, and the data does not follow on its own.
+
+**The string is written five times, and that is the cheaper option.** Both entitlements, plus a
+literal in `ConfigStore.swift`, `QuoteCatalog.swift` and `LauncherNativeModule.swift`. One shared
+constant was considered and rejected: the widget is a separate binary, the module is a pod that
+cannot see the app target, and `QuoteCatalog` may import only Foundation. The most that could be
+shared is the widget's `AppGroup` compiled into the app target too, which costs a cross-target file
+reference in `project.pbxproj` and still leaves the module's copy. A drift between the literals
+builds, signs and runs, so `src/store/__tests__/appGroup.test.ts` reads all five and compares them.
 
 Also worth knowing: `UserDefaults` is not a database. It is a plist that gets loaded into memory
 whole and written back whole, and it is intended for small values. One JSON config of a few
