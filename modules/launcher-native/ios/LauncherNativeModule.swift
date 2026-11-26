@@ -11,10 +11,11 @@ import UIKit
 private let appGroupId = "group.com.guilherme44.simple-phone-rn"
 private let configKey = "launcher_config"
 
-// The phrase counters. Written ONLY by ios/SimplePhone/QuoteScreen.swift, where
-// the other copy of this string lives, and only ever read here. Same duplication
-// hazard as the two above: nothing enforces agreement, and a drift shows up as
-// counters frozen at zero with no error anywhere.
+// The phrase counters. Written ONLY by ios/SimplePhone/QuoteCatalog.swift
+// (called from QuoteScreen), where the other copy of this string lives, and
+// only ever read here. Same duplication hazard as the two above, and a drift
+// shows up as counters frozen at zero with no error anywhere; appGroup.test.ts
+// counts both copies.
 private let quoteStatsKey = "quote_stats"
 
 /// The one UserDefaults suite the app and the widget share.
@@ -193,7 +194,7 @@ public class LauncherNativeModule: Module {
 
     /// Whether this region measures in metric, which here means Celsius.
     ///
-    /// `measurementSystem` (iOS 16+, and the deployment target is 16.4) has
+    /// `measurementSystem` (iOS 16+, and the deployment target is 17.0) has
     /// three cases: `.metric`, `.us` and `.uk`. Comparing against `.us` rather
     /// than for `.metric` is deliberate — the UK is its own system but reports
     /// temperature in Celsius, so it belongs on the metric side of this
