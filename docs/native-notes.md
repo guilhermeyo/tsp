@@ -491,6 +491,52 @@ simulator, which refuses third-party schemes.
 Read `RelayGate.swift` and `RelayReturn.swift` alongside this. They hold the
 rules; this holds the reasons.
 
+## The scene lifecycle
+
+**An app built with the iOS 27 SDK that has not adopted the UIScene lifecycle
+does not launch.** UIKit traps (`EXC_BREAKPOINT`) in
+`_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption` while the first
+scene is being created, before any code in this repo runs. Apple warned at
+WWDC25 that this would come with the next major SDK; it arrived here as the first
+Xcode 27 build crashing on every launch while the widget kept working. The fix
+is `UIApplicationSceneManifest` in `Info.plist` plus `SceneDelegate.swift`.
+
+Adopting it moves things, and the relay depends on every one of them:
+
+| Before | Now |
+| --- | --- |
+| cold launch URL in `launchOptions` | `connectionOptions.urlContexts` in `scene(_:willConnectTo:options:)` |
+| warm URL in `application(_:open:options:)` | `scene(_:openURLContexts:)` |
+| `didBecomeActiveNotification` | `sceneDidBecomeActive(_:)`, and `UIScene.didActivateNotification` for the countdown |
+| `didEnterBackgroundNotification` | `sceneDidEnterBackground(_:)`, which the snapshot is documented against |
+| `UIWindow(frame:)` in the app delegate | `UIWindow(windowScene:)` in the scene delegate |
+
+UIKit stops calling the app delegate's URL and lifecycle methods altogether,
+even when they are implemented, so nothing fails loudly if one is left behind:
+it just never runs. A window made with `UIWindow(frame:)` is never put on
+screen, which for the cover would mean the app list during the handoff.
+
+**The launch URL arrives once now.** Under the app delegate, UIKit also called
+`application(_:open:options:)` after launch, which is how expo-linking learned
+the initial URL Expo Router reads. `scene(_:openURLContexts:)` is not called for
+it, so `SceneDelegate` replays both halves itself: the URL goes into React
+Native's `launchOptions`, and anything that is not a relay is passed to
+`AppDelegate.forwardToLinking`, the path the Expo subscribers and RN's Linking
+were written for.
+
+**A warm URL can arrive twice.** On iOS 26 and later `scene(_:openURLContexts:)`
+is reported to fire twice for one tap, home screen widgets in particular (Apple
+forums thread 801287, FB20301454). `RelayDelivery` folds the repeat: the same URL
+while its relay is in flight is the same tap.
+
+Why a hand-written scene delegate rather than Expo's `EXExpoAppSceneDelegate`:
+that one needs `expo` 57.0.23 or newer, its config plugin only runs under
+prebuild, and it starts React Native inside `scene(_:willConnectTo:options:)`
+before the app sees the URL. The relay needs the opposite order, the cover up
+before React Native starts and a relay URL never forwarded to JavaScript. RN
+0.86's factory takes any window (`startReactNative(withModuleName:in:)`), which
+is all this needs.
+
 ## The dead 420 milliseconds
 
 **iOS delivers no touch to this app for roughly the first 420ms of a widget
@@ -506,6 +552,10 @@ running iOS 26.6:
 Never once earlier, and not on the host window either, which listens precisely
 to catch that case. For that first stretch the finger belongs to the home
 screen and the system does not hand it over.
+
+That trace predates the scene lifecycle. `scene(_:openURLContexts:)` and the
+scene's activation are the same two moments under new names, but nobody has
+re-measured them, so `touchSettleDelay` is still the iOS 26.6 number.
 
 Two consequences shaped the whole feature.
 

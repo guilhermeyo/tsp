@@ -138,7 +138,7 @@ and tested the same way.
 ```
 app.json                  JS-side config only: scheme, name, router, build properties.
 ios/                      the Xcode project. TWO TARGETS. COMMITTED SOURCE, not output.
-  SimplePhone/            the app target: AppDelegate, Info.plist, entitlements, the relay.
+  SimplePhone/            the app target: AppDelegate, SceneDelegate, Info.plist, the relay.
   SimplePhoneWidget/      the WidgetKit extension: launcher list, weather, timeline provider.
 modules/launcher-native/  a local Expo module in Swift. The config bridge.
 src/
@@ -333,7 +333,7 @@ into the Xcode project when it was generated, and Xcode is now the only place th
 ```
 ios/
   SimplePhone.xcodeproj/     the project. Two targets. COMMITTED.
-  SimplePhone/               the app target: AppDelegate, Info.plist, entitlements.
+  SimplePhone/               the app target: AppDelegate, SceneDelegate, Info.plist, entitlements.
   SimplePhoneWidget/         the widget extension: Swift, Info.plist, entitlements.
   Podfile / Podfile.lock     COMMITTED. Pods/ is not.
 modules/launcher-native/     local Expo module (Swift). Autolinked by CocoaPods.
@@ -361,7 +361,7 @@ Widget row  ->  simplephonern://open?u=whatsapp%3A%2F%2F
           iOS launches Simple Phone with that URL
                           |
                           v
-   AppDelegate parses it natively, BEFORE React Native starts
+  SceneDelegate hands it to Relay, BEFORE React Native starts
                           |
                           v
           Linking.openURL("whatsapp://")  ->  WhatsApp opens
@@ -719,8 +719,12 @@ Everything here was confirmed on this machine, not inferred from documentation.
 
 The last two rows were checked on **2026-11-26**: `xcodebuild` issued both development profiles
 with `group.com.guilherme44.tsp`, and `codesign -d --entitlements -` shows that group
-and team on both the app and `PlugIns/SimplePhoneWidget.appex`. Installing and launching that build
-was not part of the check.
+and team on both the app and `PlugIns/SimplePhoneWidget.appex`.
+
+The first such build crashed at launch on the device: Xcode 27's SDK requires the UIScene lifecycle
+(`docs/native-notes.md`, "The scene lifecycle"). With it adopted, a Release build launches on the
+iOS 27.2 simulator, and the same build without the scene manifest reproduces the device crash there.
+Launching it on the device, and a real widget tap, are still to be confirmed.
 
 **A widget extension was confirmed to build, embed and launch on this exact stack**, first under CNG
 and then again after the conversion to bare. `@bacons/apple-targets` issue #194 ("Adding a Widget

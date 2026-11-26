@@ -30,8 +30,9 @@ index.js                  the entry point. `main` in package.json points HERE, n
                           expo-router/entry, so the debug overlay can load first.
 app.json                  JS-side config only: scheme, name, build properties.
 ios/                      the Xcode project. TWO TARGETS. COMMITTED. SOURCE.
-  SimplePhone/            the app target. AppDelegate (the relay), QuoteScreen (when the
-                          cover exists), CoverChrome (what it looks like), QuoteCatalog
+  SimplePhone/            the app target. AppDelegate (the relay, React Native),
+                          SceneDelegate (the window, every URL and the two lifecycle
+                          moments the cover needs), QuoteScreen (when the cover exists), CoverChrome (what it looks like), QuoteCatalog
                           (phrases and tallies), RelayGate and RelayReturn (the two
                           pure rules, Foundation only, the only tested Swift here).
   SimplePhoneWidget/      Swift for the WidgetKit extension.
@@ -179,7 +180,7 @@ places that must agree, and only one of them decides whether a tap opens anythin
 
 | Where | Role |
 | --- | --- |
-| `ios/SimplePhone/AppDelegate.swift`, `Relay.scheme` | **the running parser.** The relay handles the URL natively, before React Native |
+| `ios/SimplePhone/AppDelegate.swift`, `Relay.scheme` | **the running parser.** `SceneDelegate.swift` hands it every URL, natively and before React Native |
 | `ios/SimplePhone/Info.plist`, `CFBundleURLTypes` | what the app registers with iOS |
 | `ios/SimplePhoneWidget/DeepLink.swift` | what the widget rows link to |
 | `app.json`, `expo.scheme` | feeds Expo Router |
