@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Simple Phone",
-    "slug": "simple-phone-rn",
+    "name": "TSP",
+    "slug": "tsp",
     "platforms": [
       "ios"
     ],
@@ -11,7 +11,7 @@
     "scheme": "simplephonern",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.guilherme44.simple-phone-rn",
+      "bundleIdentifier": "com.guilherme44.tsp",
       "appleTeamId": "QLS3CMFZ92",
       "supportsTablet": false,
       "entitlements": {

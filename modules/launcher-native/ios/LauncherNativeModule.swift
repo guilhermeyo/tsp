@@ -179,10 +179,10 @@ public class LauncherNativeModule: Module {
     /// The phone's top language preference, as a BCP-47 tag.
     ///
     /// `Locale.preferredLanguages` is the ordered list from Settings, not the
-    /// app's resolved locale, which is what we want: the app ships no
-    /// localizations, so `Locale.current` would report whatever the bundle
-    /// happens to fall back to, while this reports what the person actually
-    /// chose. The caller only looks at the language subtag, so the region
+    /// app's resolved locale, which is what we want: `Locale.current` reports
+    /// the closest of the four languages the bundle declares, so a phone in
+    /// French would read as English here, while this reports what the person
+    /// actually chose. The caller only looks at the language subtag, so the region
     /// suffix ('pt-BR' vs 'pt-PT') is passed through untouched.
     ///
     /// Read once, to seed `config.language`. After that the config owns the
