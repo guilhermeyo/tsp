@@ -279,7 +279,7 @@ describe('network', () => {
  * a group literal opens a suite nobody writes, a Logger subsystem is one no
  * filter for the app matches. Spelled in pieces like the hosts above.
  */
-const RETIRED_PREFIX = new RegExp(['com', 'guilherme44'].join('\\.'), 'i');
+const RETIRED_PREFIX = new RegExp(['com', ['guil', 'herme44'].join('')].join('\\.'), 'i');
 
 describe('retired ids', () => {
   it('appear in nothing that ships', () => {
