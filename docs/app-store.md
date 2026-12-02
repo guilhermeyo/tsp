@@ -517,28 +517,23 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 
 ## Verified
 
-Checked on 2026-11-26, Xcode 27.2 (27B52). The archive below was built from commit `2be6bbf` with a
-clean tree. Commits after it change only this file (`git diff --stat 2be6bbf..HEAD`).
+Checked on 2026-12-02, Xcode 27.2 (27B52). The archive below was built from commit `ad27347` with a
+clean tree. Commits after it change only documentation.
 
-- `npx tsc --noEmit`, `npm test` (366 tests, 9 suites), `npm run lint`, `./scripts/test-relay-gate`
-  (192 cases): clean.
-- **Archive** `/tmp/tsp-archive/TSP.xcarchive`, created 2026-11-26 23:04 UTC: `com.guilherme44.tsp`
-  1.0.0 (1), arm64, minimum iOS 17.0, iPhone only. Its dSYM carries `RelayRoute.decide` and
-  `RelayRoute.configuredTargets(fromJSON:)`, so it holds the current relay route. The app and
-  `PlugIns/SimplePhoneWidget.appex` each carry their `PrivacyInfo.xcprivacy` and four lproj
-  folders. Six pod privacy bundles and 8 embedded frameworks ship, and there are dSYMs for the app,
-  the widget and every framework. The asset catalog holds AppIcon (no alpha) and the splash only.
-  An earlier check of the same tree found no `App-Prefs`, `prefs:root` or Loupe string in the Hermes
-  bundle or either binary, and the release test still guards that.
-- **Export** `/tmp/tsp-export/SimplePhone.ipa`, 15.8 MB, with symbols. Both binaries are signed
-  "Apple Distribution: Unio Innovation Ltda (QLS3CMFZ92)" and pass `codesign --verify --deep
-  --strict`. The profiles are "iOS Team Store Provisioning Profile" with no device list,
-  `get-task-allow` is false, and `group.com.guilherme44.tsp` is in both. Nothing was uploaded.
-  `/tmp` does not survive a reboot: archive again before uploading (step 5).
-- **Device** (iPhone 17 Pro, development signing, Release, from `2be6bbf`): installed beside the old
-  `simple-phone-rn` app. The App Group container holds the user's data for the new id (5 apps,
-  pt-BR, 20 phrases, city set, counters intact). An earlier build from this branch launched and
-  stayed running. **This build could not be launched**: the phone was locked through five attempts
-  between 20:05 and 20:08, and iOS refuses to launch an app on a locked device. So the relay
-  allowance has still not been exercised on a device, either allowed or refused. The native suite
-  covers it, and the TestFlight step (6) above says how to check both ways.
+- `npx tsc --noEmit`, `npm test` (447 tests, 12 suites), `npm run lint`, `./scripts/test-relay-gate`
+  and `./scripts/test-weather`: clean. No `open-meteo`, `ipwho` or `geojs` anywhere in shipped
+  source or in the archived JS bundle.
+- **Archive** `/tmp/tsp-archive/TSP.xcarchive` and **export** `/tmp/tsp-export/SimplePhone.ipa`
+  (15.9 MB). Both binaries are signed "Apple Distribution: Unio Innovation Ltda (QLS3CMFZ92)", pass
+  `codesign --verify --deep --strict`, carry "iOS Team Store Provisioning Profile"s, and have
+  `com.apple.developer.weatherkit` true, `group.com.guilherme44.tsp`, and `get-task-allow` false.
+  Nothing was uploaded. `/tmp` does not survive a reboot: archive again before uploading.
+- **Device** (iPhone 17 Pro, development signing, Release): installed beside the old
+  `simple-phone-rn` app, App Group data intact (5 apps, pt-BR, city set). Automatic signing enabled
+  the WeatherKit capability on both App IDs; both development profiles (created 19:13 UTC) carry the
+  entitlement. The Weather screen shows the Apple Weather mark (Apple's pt-BR image reads "Tempo")
+  and the "Other data sources" link, and the attribution call cached
+  `https://weatherkit.apple.com/legal-attribution.html`. **The forecast itself was refused**: the
+  device log shows `WDSJWTAuthenticatorServiceListener.Errors Code=2`, HTTP 401, "the WeatherKit App
+  Service is not enabled for this app's App ID". That is owner step 1 above, on both App IDs, and
+  until it is done the widget keeps its old cache and the preview offers "Change city".

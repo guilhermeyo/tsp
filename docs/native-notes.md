@@ -979,9 +979,39 @@ installs and runs, and every call fails with an authentication error in the devi
 common WeatherKit failure. It is per App ID, so the widget's `com.guilherme44.tsp.widget` needs it as
 well as the app's.
 
+This is not hypothetical. The first device run of this code, on 2026-12-02, signed with both
+entitlements and profiles that carried them, logged:
+
+```
+[AuthService] Failed to generate jwt token for: com.apple.weatherkit.authservice with error:
+Error Domain=WeatherDaemon.WDSJWTAuthenticatorServiceListener.Errors Code=2
+"WeatherKit could not generate an authentication token for com.guilherme44.tsp."
+NSLocalizedFailureReason=The Apple Weather service returned HTTP 401 for the token request.
+NSLocalizedRecoverySuggestion=The most common cause is that the WeatherKit App Service is not
+enabled for this app's App ID. WeatherKit has to be enabled in both the "App Services" tab and the
+"App Capabilities" tab of the App ID in Certificates, Identifiers & Profiles.
+```
+
 The same signing-tier lesson as the App Group (part 2): the entitlement is decided before the code
 runs, and the failure is silence, not a crash. The widget falls back to its cache, which is correct
 behaviour and also makes the problem invisible from the home screen.
+
+### Reading the device log without root
+
+`log collect` from an attached iPhone needs root. Launching the app attached to the console with
+os_log mirrored to it does not:
+
+```bash
+xcrun devicectl device process launch --device <udid> --terminate-existing --console \
+  --environment-variables '{"OS_ACTIVITY_DT_MODE":"YES"}' \
+  --payload-url 'simplephonern://weather' com.guilherme44.tsp
+```
+
+The Weather screen's preview then fetches, and both fetchers log one line either way:
+`[weather] WeatherKit forecast: <n> days` on success, `[weather] WeatherKit forecast failed: ...`
+with WeatherKit's own error on failure, never the place. The widget's process cannot be attached
+like this; its proof is `weather_cache` in the App Group, copied off the phone with
+`xcrun devicectl device copy from --domain-type appGroupDataContainer`.
 
 ## A deadline that is really a deadline
 
