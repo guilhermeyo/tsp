@@ -365,7 +365,8 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > **A row does nothing.** The app it points at is probably not installed, and TSP says so. Edit the
 > row, or choose the app again from the catalog.
 >
-> **Contact:** contato@unio.dev.br. Privacy: tsp.unio.dev.br/privacy/.
+> **Contact:** contato@unio.dev.br. Privacy: tsp.unio.dev.br/privacy/. Terms:
+> tsp.unio.dev.br/terms/.
 
 **Português (Brasil)**
 
@@ -393,7 +394,8 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > **Uma linha não abre nada.** O app para o qual ela aponta provavelmente não está instalado, e o
 > TSP avisa. Edite a linha, ou escolha o app de novo no catálogo.
 >
-> **Contato:** contato@unio.dev.br. Privacidade: tsp.unio.dev.br/pt-br/privacy/.
+> **Contato:** contato@unio.dev.br. Privacidade: tsp.unio.dev.br/pt-br/privacy/. Termos:
+> tsp.unio.dev.br/pt-br/terms/.
 
 ---
 
