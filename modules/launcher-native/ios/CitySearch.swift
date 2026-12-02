@@ -33,7 +33,8 @@ final class CitySearch: NSObject {
   private var pending: CheckedContinuation<[MKLocalSearchCompletion], Error>?
   /// The fragment the completer last answered. Setting the SAME fragment
   /// again makes it call nothing back, so a repeated query is answered from
-  /// `completer.results` instead of waiting out the timeout.
+  /// `completer.results` instead of waiting out the timeout. Nil after a
+  /// failure, a timeout or a newer query, when there is nothing to reuse.
   private var answered: String?
 
   /// The candidates recent searches returned, by the id JS was given. Kept
@@ -147,15 +148,22 @@ final class CitySearch: NSObject {
       settle(.failure(Superseded()))
       pending = continuation
       answered = nil
+      // The same fragment again calls nothing back: not after an answer, not
+      // after a failure, not after `cancel()`. So the retry the failure message
+      // asks for would wait out the timeout and fail again with the network
+      // back. Setting "" and then the query in the same turn makes it ask
+      // afresh, with exactly one callback. "" left on its own is answered later
+      // with an error (MKError code 5) that would land on whichever search came
+      // next, which is why it is never left there. Measured on MapKit.
+      if completer.queryFragment == query { completer.queryFragment = "" }
       completer.queryFragment = query
     }
   }
 
-  /// The deadline won: stop the completer, and forget its fragment so the same
-  /// query typed again is really asked again.
+  /// The deadline won: stop the completer. The fragment stays as it was;
+  /// `complete` resets a repeated one itself.
   private func abandon() {
     completer.cancel()
-    completer.queryFragment = ""
     answered = nil
     settle(.failure(DeadlinePassed()))
   }

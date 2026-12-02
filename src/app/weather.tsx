@@ -190,6 +190,10 @@ export default function WeatherScreen() {
     // would point at nothing.
     latestPick.current = null;
     setPick(null);
+    // The answer is keyed by its text, so typing back to a query that failed
+    // would show that failure again at once, with no spinner, while the retry
+    // is still running. Any change of query forgets the last answer.
+    if (text.trim() !== trimmed) setAnswer(null);
     setQuery(text);
   }
 

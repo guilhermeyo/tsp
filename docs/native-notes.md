@@ -1096,8 +1096,11 @@ Three things about that are easy to get wrong:
   completer to live as long as the search field and be fed fragments, so it can throttle and refine
   on its own. `CitySearch.swift` keeps one, with at most one continuation waiting on it; a newer
   query settles the older one as superseded (JS has dropped that answer already). One trap: setting
-  the same `queryFragment` again calls nothing back, so a repeated query is answered from
-  `results`, and a timed-out one clears the fragment so the next try is really asked. The protocol
+  the same `queryFragment` again calls nothing back, after an answer, a failure or a `cancel()`
+  alike. A repeated query that was answered is served from `results`; one that failed or timed out
+  is asked afresh by setting `""` and then the query in the same turn, which gets exactly one
+  callback. A bare `""` must never be left set: MapKit answers it later with an error (code 5) that
+  would land on the next search. The protocol
   carries no actor annotation, so the conformance is `@preconcurrency` on a `@MainActor` class.
 - **"Not found" is an answer.** The completer can report `MKError.placemarkNotFound`; that is an
   empty list ("no city matched"), never "could not reach the search".
