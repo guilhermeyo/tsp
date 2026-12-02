@@ -8,13 +8,10 @@ import { useStrings } from '@/i18n/useStrings';
 import { useLauncherStore } from '@/store/LauncherStore';
 
 /**
- * The three tokens no catalog may reach. They are passed into the footer
- * patterns as parameters so a translator gets the connective and never the
- * product name, the data source's domain, or the licence identifier.
+ * The token no catalog may reach. It is passed into the footer pattern as a
+ * parameter so a translator gets the spacing and never the product name.
  */
 const APP_NAME = 'The Simple Phone';
-const WEATHER_PROVIDER = 'Open-Meteo.com';
-const WEATHER_LICENSE = 'CC BY 4.0';
 
 /**
  * THE HUB. Every section of the app is one tap from here.
@@ -123,18 +120,14 @@ export default function HubScreen() {
       </View>
 
       {/*
-        The Open-Meteo line is not decoration. The DATA is CC BY 4.0, which
-        requires attribution, and the widget itself has no room for it -- five
-        columns of forecast fill a systemMedium completely. This is where the
-        app pays for the data. The free API is a separate question: its terms
-        are non-commercial only. See docs/app-store.md, "Review risks".
+        No weather attribution here: this screen shows no weather data, only
+        the city's name. The Apple Weather mark and its link sit under the
+        forecast preview on /weather and on the widget itself, which is where
+        WeatherKit's terms put them.
       */}
       <View style={styles.footer}>
         <Text style={[styles.footerText, { color: secondaryLabel }]}>
           {version === '' ? APP_NAME : s.hubVersion(APP_NAME, version)}
-        </Text>
-        <Text style={[styles.footerText, { color: secondaryLabel }]}>
-          {s.hubAttribution(WEATHER_PROVIDER, WEATHER_LICENSE)}
         </Text>
       </View>
     </ScrollView>

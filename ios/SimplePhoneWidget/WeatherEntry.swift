@@ -9,10 +9,10 @@ import WidgetKit
 /// was built from.
 struct WeatherEntry: TimelineEntry {
     let date: Date
-    /// Nil means "no city, and nothing cached" — the only state that shows the
-    /// empty label. Every other failure resolves to the last good snapshot
-    /// however old it is, because a stale forecast is still information and an
-    /// error state is not.
+    /// Nil when there is nothing to draw for the settings as they are: weather
+    /// off, no city, or no forecast for the chosen city yet. `absence` says
+    /// which. A stale forecast for the chosen city is still drawn, because it
+    /// is still information.
     let snapshot: WeatherSnapshot?
     let theme: Theme
     /// BCP-47, from `config.language`. Weekday abbreviations are formatted with
@@ -20,4 +20,9 @@ struct WeatherEntry: TimelineEntry {
     /// a different language than the app it belongs to.
     let language: String
     let unit: TemperatureUnit
+    /// What the empty label says when there is no strip to draw.
+    let absence: WeatherAbsence
+    /// The invented forecast of the gallery and the placeholder. It is not
+    /// Apple's data, so it is not drawn under Apple's mark.
+    let isSample: Bool
 }

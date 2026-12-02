@@ -57,12 +57,6 @@ export const en = {
    * the name and the number.
    */
   hubVersion: (app: string, version: string) => `${app} ${version}`,
-  /**
-   * CC BY 4.0 requires the creator's name and the licence notice, but not in
-   * English, so the connective is free to translate. Both identifying tokens
-   * arrive as parameters and are unreachable from any catalog.
-   */
-  hubAttribution: (provider: string, license: string) => `Weather data by ${provider}, ${license}`,
 
   // Apps.
   appsEdit: 'Edit',
@@ -83,14 +77,27 @@ export const en = {
   /** The quote glyphs and the full stop belong to the language, not the caller. */
   weatherSearchNoMatch: (query: string) => `No city matched "${query}".`,
   weatherSearchFailed: 'Could not reach the city search. Check the connection and type again.',
+  /** A row was tapped, and Apple Maps did not answer with its coordinates. */
+  weatherPickFailed: 'Could not get that place. Check the connection and tap it again.',
+  /**
+   * The label of the link WeatherKit's terms require beside the Apple Weather
+   * mark. The mark itself is a trademark and is never in a catalog.
+   */
+  weatherOtherSources: 'Other data sources',
   weatherFooterPrivacy:
-    'Only the city is stored, as a name and a rounded pair of coordinates. The app never asks for your location.',
+    'Only the city is stored, as a name and a pair of coordinates rounded to about a kilometre. Apple finds the city and supplies the forecast. The app never asks for your location.',
   weatherSectionUnits: 'Units',
   a11yTemperatureUnit: 'Temperature unit',
   weatherFooterUnits:
     'Switching units redraws the widget from what it already fetched. It costs no network.',
   weatherPreviewFailed: 'Could not load the forecast',
   weatherPreviewIdle: 'Choose a city to see the forecast',
+  /** Weather is switched off, so nothing is fetched and nothing is shown. */
+  weatherPreviewOff: 'The weather widget is off',
+  /** The action under the empty preview. It moves to the search field. */
+  weatherChooseCity: 'Choose a city',
+  /** The action under a preview that failed, and the city row's own action. */
+  weatherChangeCity: 'Change city',
 
   // Phrases.
   phrasesEnable: 'Show a phrase',

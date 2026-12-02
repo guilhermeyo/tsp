@@ -23,10 +23,15 @@
  *     public way to turn SwiftUI's `Font.Design` into a family name React
  *     Native can render, and nothing off the shelf exposes it.
  *
- * Every function is declared with Expo's `Function` (not `AsyncFunction`),
- * so they are installed as synchronous JSI functions and return values
- * directly. The store can therefore load the config during render, matching
- * the old synchronous `LauncherStore.init` -> `ConfigStore.load()`.
+ * Every function that reads or writes local state is declared with Expo's
+ * `Function` (not `AsyncFunction`), so they are installed as synchronous JSI
+ * functions and return values directly. The store can therefore load the
+ * config during render, matching the old synchronous `LauncherStore.init` ->
+ * `ConfigStore.load()`.
+ *
+ * The four that touch the network (WeatherKit and Apple Maps) are the
+ * exception: `AsyncFunction`, a Promise here, off the JS thread there. They
+ * answer in JSON strings too, which the pure parsers in `src/domain/` read.
  */
 import { requireNativeModule } from 'expo';
 
@@ -85,6 +90,37 @@ export interface LauncherNativeModule {
    * Also read once, to seed `weather.unit`.
    */
   prefersMetric(): boolean;
+
+  /**
+   * WeatherKit's current reading and daily forecast for a place, as JSON:
+   * `{"currentC":21.4,"currentCondition":"rain","days":[{"startMs":...,
+   * "condition":"mostlyClear","highC":25.1,"lowC":15.2}]}`. Celsius, raw
+   * WeatherKit condition names. Rejects on any failure, offline included.
+   * Parse with `parseForecast`.
+   */
+  fetchForecastJSON(latitude: number, longitude: number): Promise<string>;
+
+  /**
+   * The Apple Weather mark and legal link, cached on disk:
+   * `{"legalPageURL":"https://...","markLight":"file://..."|null,
+   * "markDark":...,"markAspectRatio":4.3|null}`. Never rejects. Parse with
+   * `parseAttribution`.
+   */
+  weatherAttributionJSON(): Promise<string>;
+
+  /**
+   * Candidate places from Apple Maps for a typed name, as JSON:
+   * `{"status":"ok","places":[{"id":"1","title":"Joinville - SC","subtitle":"Brasil"}]}`
+   * or `{"status":"failed"}`. Never rejects.
+   */
+  searchPlacesJSON(query: string): Promise<string>;
+
+  /**
+   * Coordinates for one candidate, by the id a search returned:
+   * `{"status":"ok","place":{"name":"Joinville","latitude":-26.3,"longitude":-48.8}}`
+   * or `{"status":"failed"}`. Never rejects.
+   */
+  resolvePlaceJSON(id: string): Promise<string>;
 }
 
 export const LauncherNative = requireNativeModule<LauncherNativeModule>('LauncherNative');

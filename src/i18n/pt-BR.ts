@@ -32,7 +32,6 @@ export const ptBR: Strings = {
   hubNoCity: 'Sem cidade',
   hubAppearanceValue: (font, size) => `${font}, ${size}`,
   hubVersion: (app, version) => `${app} ${version}`,
-  hubAttribution: (provider, license) => `Dados meteorológicos por ${provider}, ${license}`,
 
   appsEdit: 'Editar',
   appsDone: 'Pronto',
@@ -51,14 +50,19 @@ export const ptBR: Strings = {
   weatherSearchNoMatch: (query) => `Nenhuma cidade encontrada para "${query}".`,
   weatherSearchFailed:
     'Não foi possível acessar a busca de cidades. Verifique a conexão e digite de novo.',
+  weatherPickFailed: 'Não foi possível obter esse lugar. Verifique a conexão e toque de novo.',
+  weatherOtherSources: 'Outras fontes de dados',
   weatherFooterPrivacy:
-    'Só a cidade é guardada, como um nome e um par de coordenadas arredondadas. O app nunca pede a sua localização.',
+    'Só a cidade é guardada, como um nome e um par de coordenadas arredondadas a cerca de um quilômetro. A Apple encontra a cidade e fornece a previsão. O app nunca pede a sua localização.',
   weatherSectionUnits: 'Unidades',
   a11yTemperatureUnit: 'Unidade de temperatura',
   weatherFooterUnits:
     'Trocar a unidade redesenha o widget com o que ele já baixou. Não custa rede.',
   weatherPreviewFailed: 'Não foi possível carregar a previsão',
   weatherPreviewIdle: 'Escolha uma cidade para ver a previsão',
+  weatherPreviewOff: 'O widget do clima está desligado',
+  weatherChooseCity: 'Escolher cidade',
+  weatherChangeCity: 'Trocar cidade',
 
   phrasesEnable: 'Mostrar uma frase',
   phrasesSectionDuration: 'Quanto tempo ela fica',

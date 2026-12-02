@@ -28,14 +28,16 @@ struct WeatherSettings: Codable, Equatable {
     /// together; a lone latitude is not a location.
     var latitude: Double?
     var longitude: Double?
-    /// The label the user chose in the app, shown verbatim. Not localized here:
-    /// the geocoding request in the app already asked for it in their language.
+    /// The label the user chose in the app, kept verbatim. Not localized here:
+    /// Apple's city search already returned it in the phone's language.
     var placeName: String
     var unit: TemperatureUnit
 
-    /// Deliberately has NO city. A forecast for a place the user never chose is
-    /// worse than a widget that says it needs configuring, and the app seeds a
-    /// real place the moment they pick one.
+    /// Deliberately has NO city, and nothing anywhere supplies one. A forecast
+    /// for a place the user never chose is worse than a widget that says it
+    /// needs configuring, and the widget says so until they pick a city in the
+    /// app. That includes a build whose App Group does not share: the widget
+    /// then reads no config, and asks for a city rather than guessing one.
     static let `default` = WeatherSettings(
         enabled: true,
         latitude: nil,
@@ -43,21 +45,6 @@ struct WeatherSettings: Codable, Equatable {
         placeName: "",
         unit: .celsius
     )
-
-    /// The compiled-in city, and the ONLY place a hardcoded location is
-    /// acceptable.
-    ///
-    /// This plays exactly the role `BundledDefaults.apps` plays for the
-    /// launcher: if the App Group entitlement is missing from the build or the
-    /// profile is stale, this extension reads its own empty sandbox and can
-    /// never see what the user configured. Rendering a real forecast for a real
-    /// place is a better failure than rendering an empty box forever, and it is
-    /// immediately obvious that it is not their city.
-    ///
-    /// A tuple rather than a `WeatherSettings`, so it is impossible to
-    /// accidentally treat it as a stored configuration and write it back.
-    static let fallbackPlace: (latitude: Double, longitude: Double, name: String) =
-        (latitude: -23.5475, longitude: -46.6361, name: "São Paulo")
 
     init(
         enabled: Bool = true,
@@ -103,5 +90,37 @@ struct WeatherSettings: Codable, Equatable {
     var place: (latitude: Double, longitude: Double, name: String)? {
         guard enabled, let latitude, let longitude else { return nil }
         return (latitude: latitude, longitude: longitude, name: placeName)
+    }
+}
+
+/// Why the weather widget draws no strip, which decides what its label says.
+/// Three different situations, and a label that blurred them once told a user
+/// with weather switched off to "set your city".
+enum WeatherAbsence: Equatable {
+    /// Switched off in the app.
+    case off
+    /// On, with no city chosen yet.
+    case noCity
+    /// A city is chosen, and nothing drawable for it has arrived yet.
+    case unavailable
+}
+
+extension WeatherSettings {
+    var absence: WeatherAbsence {
+        if !enabled { return .off }
+        return place == nil ? .noCity : .unavailable
+    }
+
+    /// The cached forecast the widget may draw under these settings, or nil.
+    ///
+    /// Only a forecast for the chosen place. The strip never prints a city
+    /// name, so a cache for the city the user just left would be read as the
+    /// new one's week, for as long as fetching keeps failing. Better to say
+    /// the forecast is unavailable. Off, or no city, draws nothing at all.
+    func drawable(_ cached: WeatherSnapshot?) -> WeatherSnapshot? {
+        guard let place, let cached,
+              cached.covers(latitude: place.latitude, longitude: place.longitude)
+        else { return nil }
+        return cached
     }
 }

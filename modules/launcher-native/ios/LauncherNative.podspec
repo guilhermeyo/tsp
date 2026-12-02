@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
   s.name           = 'LauncherNative'
   s.version        = '1.0.0'
-  s.summary        = 'App Group config storage, widget reload and font-design resolution.'
-  s.description    = 'Local Expo module backing the Simple Phone launcher: reads and writes the shared launcher_config JSON, reloads WidgetKit timelines, and resolves SwiftUI font designs to concrete families.'
+  s.summary        = 'App Group config storage, widget reload, font-design resolution, weather and city search.'
+  s.description    = 'Local Expo module backing the Simple Phone launcher: reads and writes the shared launcher_config JSON, reloads WidgetKit timelines, resolves SwiftUI font designs to concrete families, fetches the WeatherKit forecast and attribution for the in-app preview, and searches cities through Apple Maps.'
   s.license        = 'MIT'
   s.author         = 'Guilherme Yamakawa de Oliveira'
   s.homepage       = 'https://github.com/guilhermeyo/tsp'
@@ -18,9 +18,9 @@ Pod::Spec.new do |s|
 
   # Swift `import` already emits autolink hints for SDK frameworks, but naming
   # them keeps the dependency legible to anyone reading the podspec.
-  s.frameworks     = 'WidgetKit', 'UIKit'
+  s.frameworks     = 'WidgetKit', 'UIKit', 'WeatherKit', 'MapKit', 'CoreLocation'
 
-  s.source_files   = 'LauncherNativeModule.swift'
+  s.source_files   = '*.swift'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

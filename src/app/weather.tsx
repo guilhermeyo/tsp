@@ -3,7 +3,9 @@ import { SymbolView } from 'expo-symbols';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Keyboard,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,13 +17,19 @@ import {
 
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { WeatherPreviewCard } from '@/components/WeatherPreviewCard';
-import { guessPlaceFromNetwork, searchPlaces, type GeocodingPlace } from '@/domain/geocoding';
+import { APPLE_WEATHER_NAMES, appleWeatherText, parseAttribution, type Attribution } from '@/domain/attribution';
+import { resolvePlace, searchPlaces, type PlaceCandidate } from '@/domain/geocoding';
 import { TEMPERATURE_UNITS, type TemperatureUnit } from '@/domain/types';
 import { useStrings } from '@/i18n/useStrings';
 import { useLauncherStore } from '@/store/LauncherStore';
 
+import { LauncherNative } from '../../modules/launcher-native';
+
 const SECTION_INSET = 20;
 const ROW_PADDING = 16;
+
+/** The Apple Weather mark's height, the footnote line it sits on. */
+const MARK_HEIGHT = 13;
 
 /**
  * Long enough that typing "Sao Paulo" is one request rather than nine, short
@@ -30,10 +38,9 @@ const ROW_PADDING = 16;
 const DEBOUNCE_MS = 350;
 
 /**
- * Two decimals is about a kilometre, which is finer than any weather model's
- * grid and is exactly what the widget asks the forecast endpoint for. Storing
- * the endpoint's full precision would only make the same request under a
- * longer name.
+ * Two decimals is about a kilometre: finer than any forecast needs, and coarse
+ * enough that what is stored, and what WeatherKit is asked about, is a city
+ * rather than an address. The widget's cache compares at this precision too.
  */
 function roundCoordinate(value: number): number {
   return Math.round(value * 100) / 100;
@@ -48,7 +55,7 @@ function roundCoordinate(value: number): number {
 type SearchState =
   | { status: 'idle' }
   | { status: 'searching' }
-  | { status: 'done'; places: GeocodingPlace[] }
+  | { status: 'done'; places: PlaceCandidate[] }
   | { status: 'failed' };
 
 /**
@@ -69,8 +76,29 @@ export default function WeatherScreen() {
   const tertiaryLabel = theme.isDark ? 'rgba(235, 235, 245, 0.3)' : 'rgba(60, 60, 67, 0.3)';
 
   const [query, setQuery] = useState('');
-  /** Guards the one-shot seed below against Fast Refresh and remounts. */
-  const seeded = useRef(false);
+  /**
+   * Every way into choosing a city lands here: the city row, and the action
+   * under an empty or failed preview. Focusing the field raises the keyboard
+   * and the scroll view brings the field above it.
+   */
+  const searchField = useRef<TextInput>(null);
+  const focusSearch = (): void => searchField.current?.focus();
+
+  /**
+   * The row being turned into coordinates, or the one that could not be. A
+   * search lists names only; the tap is what asks Apple Maps where the place
+   * is. See `CitySearch.swift`.
+   */
+  const [pick, setPick] = useState<{ id: string; status: 'resolving' | 'failed' } | null>(null);
+  /** The latest tap, so an answer for an earlier one is dropped. */
+  const latestPick = useRef<string | null>(null);
+
+  /**
+   * The Apple Weather mark and its link, which WeatherKit's terms require
+   * wherever its data is shown. Null only for the moment the module takes to
+   * read its cache, so the text form never flashes before the image.
+   */
+  const [attribution, setAttribution] = useState<Attribution | null>(null);
 
   /**
    * The last answer the city search gave, and which query it answered. What is
@@ -80,17 +108,16 @@ export default function WeatherScreen() {
    * one for "Sao Paulo" is dropped by the cleanup rather than replacing it.
    */
   const trimmed = query.trim();
-  const searchKey = `${language}:${trimmed}`;
   const [answer, setAnswer] = useState<{ key: string; search: SearchState } | null>(null);
 
   useEffect(() => {
     if (trimmed === '') return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      void searchPlaces(trimmed, language).then((outcome) => {
+      void searchPlaces(trimmed).then((outcome) => {
         if (cancelled) return;
         setAnswer({
-          key: `${language}:${trimmed}`,
+          key: trimmed,
           search:
             outcome.status === 'failed'
               ? { status: 'failed' }
@@ -103,51 +130,71 @@ export default function WeatherScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [trimmed, language]);
+  }, [trimmed]);
 
   const search: SearchState =
     trimmed === ''
       ? { status: 'idle' }
-      : answer?.key === searchKey
+      : answer?.key === trimmed
         ? answer.search
         : { status: 'searching' };
 
-  /**
-   * Seed a city the first time this screen is opened with none set.
-   *
-   * An IP lookup, deliberately, not CoreLocation: it lands within tens of
-   * kilometres, which is the right accuracy for a five-day forecast, and it
-   * costs no permission prompt in an app whose pitch is that it asks for
-   * nothing. Silent on failure, because the fallback is the search field that
-   * is already on screen.
-   */
+  // Only with weather on and a city set: otherwise no Apple data is on
+  // screen, and nothing but the search text should leave the phone.
+  const hasCity = weather.enabled && weather.latitude !== null;
   useEffect(() => {
-    if (seeded.current || weather.placeName !== '') return;
-    seeded.current = true;
+    if (!hasCity) return;
     let cancelled = false;
-    guessPlaceFromNetwork().then((place) => {
-      if (cancelled || place === null) return;
-      store.setWeatherPlace({
-        latitude: roundCoordinate(place.latitude),
-        longitude: roundCoordinate(place.longitude),
-        placeName: place.name,
+    void LauncherNative.weatherAttributionJSON()
+      .then((json) => {
+        if (!cancelled) setAttribution(parseAttribution(json));
+      })
+      .catch(() => {
+        if (!cancelled) setAttribution(parseAttribution(''));
       });
-    });
     return () => {
       cancelled = true;
     };
-  }, [weather.placeName, store]);
+  }, [hasCity]);
 
-  function choose(place: GeocodingPlace): void {
+  /**
+   * No city is ever chosen for the user. With none set, the preview says so
+   * and the search field below it is the whole of the first-run flow: no
+   * guess from the network, no location prompt.
+   */
+  async function choose(candidate: PlaceCandidate): Promise<void> {
+    latestPick.current = candidate.id;
+    setPick({ id: candidate.id, status: 'resolving' });
+    const outcome = await resolvePlace(candidate.id);
+    if (latestPick.current !== candidate.id) return;
+
+    if (outcome.status === 'failed') {
+      setPick({ id: candidate.id, status: 'failed' });
+      return;
+    }
+    latestPick.current = null;
+    setPick(null);
     store.setWeatherPlace({
-      latitude: roundCoordinate(place.latitude),
-      longitude: roundCoordinate(place.longitude),
-      placeName: place.name,
+      latitude: roundCoordinate(outcome.place.latitude),
+      longitude: roundCoordinate(outcome.place.longitude),
+      placeName: outcome.place.name,
     });
     // Emptying the field clears the result list, and the effect's cleanup
     // drops any answer still in flight.
     setQuery('');
     Keyboard.dismiss();
+  }
+
+  function edit(text: string): void {
+    // A new query is a new list, and a failure about a row of the old one
+    // would point at nothing.
+    latestPick.current = null;
+    setPick(null);
+    // The answer is keyed by its text, so typing back to a query that failed
+    // would show that failure again at once, with no spinner, while the retry
+    // is still running. Any change of query forgets the last answer.
+    if (text.trim() !== trimmed) setAnswer(null);
+    setQuery(text);
   }
 
   function selectUnit(unit: TemperatureUnit): void {
@@ -170,7 +217,51 @@ export default function WeatherScreen() {
           home screen to find out.
         */}
         <View style={styles.previewRow}>
-          <WeatherPreviewCard weather={weather} theme={theme} language={language} />
+          <WeatherPreviewCard
+            weather={weather}
+            theme={theme}
+            language={language}
+            onChooseCity={focusSearch}
+          />
+
+          {/*
+            Under the card, because the card is where WeatherKit's data is
+            shown, and only once there is a city: with none, nothing from
+            Apple is on screen yet. The widget carries the mark too; the link
+            can only live here, since a widget cannot open a web page.
+          */}
+          {hasCity && (
+            <View style={styles.attribution}>
+              {attribution === null ? null : (
+                <>
+                  {attribution.mark === null ? (
+                    <Text
+                      style={[styles.attributionText, { color: secondaryLabel }]}
+                      accessibilityLabel={`Apple ${APPLE_WEATHER_NAMES[language]}`}
+                    >
+                      {appleWeatherText(language)}
+                    </Text>
+                  ) : (
+                    <Image
+                      source={{ uri: theme.isDark ? attribution.mark.dark : attribution.mark.light }}
+                      style={{ height: MARK_HEIGHT, width: MARK_HEIGHT * attribution.mark.aspectRatio }}
+                      resizeMode="contain"
+                      accessibilityLabel={`Apple ${APPLE_WEATHER_NAMES[language]}`}
+                    />
+                  )}
+                  <Pressable
+                    accessibilityRole="link"
+                    hitSlop={8}
+                    onPress={() => void Linking.openURL(attribution.legalPageURL)}
+                  >
+                    <Text style={[styles.attributionText, { color: colors.primary }]}>
+                      {s.weatherOtherSources}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          )}
         </View>
 
         <View style={[styles.card, { backgroundColor: colors.card }]}>
@@ -185,19 +276,38 @@ export default function WeatherScreen() {
 
         <Text style={[styles.sectionHeader, { color: secondaryLabel }]}>{s.weatherSectionCity}</Text>
 
+        {/*
+          A row that looks like it does something, because it does: the city is
+          chosen by searching, and this is the first place anyone taps to change
+          it. The hint names the action for VoiceOver.
+        */}
         <View style={[styles.card, { backgroundColor: colors.card }]}>
-          <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={weather.placeName === '' ? s.weatherChooseCity : s.weatherChangeCity}
+            style={styles.row}
+            onPress={focusSearch}
+          >
             <Text style={[styles.rowLabel, { color: colors.text }]}>{s.weatherForecastFor}</Text>
-            <Text
-              style={[
-                styles.value,
-                { color: weather.placeName === '' ? tertiaryLabel : secondaryLabel },
-              ]}
-              numberOfLines={1}
-            >
-              {weather.placeName === '' ? s.weatherNoCityYet : weather.placeName}
-            </Text>
-          </View>
+            <View style={styles.cityValue}>
+              <Text
+                style={[
+                  styles.value,
+                  { color: weather.placeName === '' ? tertiaryLabel : secondaryLabel },
+                ]}
+                numberOfLines={1}
+              >
+                {weather.placeName === '' ? s.weatherNoCityYet : weather.placeName}
+              </Text>
+              <SymbolView
+                name="magnifyingglass"
+                size={15}
+                weight="semibold"
+                tintColor={tertiaryLabel}
+                style={styles.searchGlyph}
+              />
+            </View>
+          </Pressable>
         </View>
 
         <Text style={[styles.sectionHeader, { color: secondaryLabel }]}>
@@ -207,8 +317,9 @@ export default function WeatherScreen() {
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.row}>
             <TextInput
+              ref={searchField}
               value={query}
-              onChangeText={setQuery}
+              onChangeText={edit}
               placeholder={s.weatherSearchHint}
               placeholderTextColor={secondaryLabel}
               style={[styles.input, { color: colors.text }]}
@@ -222,13 +333,18 @@ export default function WeatherScreen() {
           </View>
 
           {search.status === 'done' &&
-            search.places.map((place, index) => (
-              <Fragment key={`${place.name}-${place.latitude}-${place.longitude}-${index}`}>
+            search.places.map((place) => (
+              <Fragment key={place.id}>
                 <View style={[styles.separator, { backgroundColor: colors.border }]} />
-                <Pressable accessibilityRole="button" style={styles.row} onPress={() => choose(place)}>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.row}
+                  disabled={pick?.status === 'resolving'}
+                  onPress={() => void choose(place)}
+                >
                   <View style={styles.result}>
                     <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={1}>
-                      {place.name}
+                      {place.title}
                     </Text>
                     {place.subtitle !== '' && (
                       <Text style={[styles.subtitle, { color: secondaryLabel }]} numberOfLines={1}>
@@ -236,16 +352,31 @@ export default function WeatherScreen() {
                       </Text>
                     )}
                   </View>
-                  <SymbolView
-                    name="chevron.right"
-                    size={14}
-                    weight="semibold"
-                    tintColor={tertiaryLabel}
-                    style={styles.chevron}
-                  />
+                  {pick?.id === place.id && pick.status === 'resolving' ? (
+                    <ActivityIndicator color={secondaryLabel} />
+                  ) : (
+                    <SymbolView
+                      name="chevron.right"
+                      size={14}
+                      weight="semibold"
+                      tintColor={tertiaryLabel}
+                      style={styles.chevron}
+                    />
+                  )}
                 </Pressable>
               </Fragment>
             ))}
+
+          {search.status === 'done' && pick?.status === 'failed' && (
+            <>
+              <View style={[styles.separator, { backgroundColor: colors.border }]} />
+              <View style={styles.row}>
+                <Text style={[styles.message, { color: colors.notification }]}>
+                  {s.weatherPickFailed}
+                </Text>
+              </View>
+            </>
+          )}
 
           {/*
             Both of these are said out loud rather than left as an empty list.
@@ -317,6 +448,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: SECTION_INSET + 12,
     paddingVertical: 12,
   },
+  attribution: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    minHeight: 20,
+    paddingTop: 10,
+  },
+  attributionText: {
+    fontSize: 13,
+  },
   content: {
     paddingTop: 24,
     paddingBottom: 48,
@@ -377,6 +519,16 @@ const styles = StyleSheet.create({
   },
   chevron: {
     width: 10,
+    height: 16,
+  },
+  cityValue: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: 8,
+  },
+  searchGlyph: {
+    width: 16,
     height: 16,
   },
   separator: {

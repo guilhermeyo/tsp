@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 /**
@@ -167,9 +167,11 @@ describe('the app Info.plist', () => {
 
   /**
    * Nothing here asks for a permission: no location, camera, contacts or
-   * tracking. A purpose string for an API the app does not call is a question
-   * from App Review, and one that is missing for an API it does call is a crash.
-   * Adding one means adding the API, and updating docs/app-store.md with it.
+   * tracking. Weather needs no location permission because the user picks a
+   * city and WeatherKit is asked about that. A purpose string for an API the
+   * app does not call is a question from App Review, and one that is missing
+   * for an API it does call is a crash. Adding one means adding the API, and
+   * updating docs/app-store.md with it.
    */
   it('carries no usage description', () => {
     expect(appPlist).not.toMatch(/<key>NS\w+UsageDescription<\/key>/);
@@ -191,6 +193,83 @@ describe('the relay scheme', () => {
     expect(swiftScheme('ios/SimplePhone/RelayRoute.swift')).toBe(registered[0]);
     expect(swiftScheme('ios/SimplePhoneWidget/DeepLink.swift')).toBe(registered[0]);
     expect((JSON.parse(source('app.json')) as { expo: { scheme: string } }).expo.scheme).toBe(registered[0]);
+  });
+});
+
+describe('WeatherKit', () => {
+  const entitlements = {
+    app: source('ios/SimplePhone/SimplePhone.entitlements'),
+    widget: source('ios/SimplePhoneWidget/SimplePhoneWidget.entitlements'),
+  };
+
+  /**
+   * Both processes call WeatherKit: the widget for the strip, the app for the
+   * preview. A target signed without the entitlement builds, installs and
+   * runs, and every call it makes fails authentication, so the widget sits on
+   * its cache forever. The App IDs also need the WeatherKit app service, which
+   * no file here can show; see docs/app-store.md.
+   */
+  it.each(Object.entries(entitlements))('signs the %s with the WeatherKit entitlement', (_name, plist) => {
+    expect(plistBool(plist, 'com\\.apple\\.developer\\.weatherkit')).toBe(true);
+  });
+
+  /**
+   * The widget and the module each race WeatherKit against a deadline with
+   * the same code, which neither binary can share with the other. A fix made
+   * in one copy and not the other is a hang that only one of them has.
+   */
+  it('runs the same deadline in the widget and the module', () => {
+    expect(source('modules/launcher-native/ios/Deadline.swift')).toBe(source('ios/SimplePhoneWidget/Deadline.swift'));
+  });
+
+  it('is linked into the module that calls it', () => {
+    expect(source('modules/launcher-native/ios/LauncherNative.podspec')).toMatch(/s\.frameworks\s*=.*'WeatherKit'/);
+  });
+});
+
+/**
+ * The services the weather feature used to depend on. Their terms did not fit
+ * a published app, so none of them may come back by accident. Spelled in
+ * pieces so a search of the repo for them finds nothing but real uses.
+ */
+const RETIRED_HOSTS = new RegExp([['open', 'meteo'].join('-'), ['ip', 'who'].join(''), ['geo', 'js'].join('')].join('|'), 'i');
+
+/** Every file that ends up in the build, tests excluded. */
+const shipped = (): string[] =>
+  ['src', 'ios/SimplePhone', 'ios/SimplePhoneWidget', 'modules/launcher-native']
+    .flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' }).map((file) => join(dir, file))
+    )
+    .filter(
+      (path) =>
+        /\.(ts|tsx|js|swift|plist|json|xcprivacy|xcstrings|entitlements|podspec)$/.test(path) &&
+        !path.includes('__tests__') &&
+        !path.includes('node_modules')
+    )
+    .concat(['app.json', 'index.js']);
+
+describe('network', () => {
+  it('reaches none of the retired weather and IP services', () => {
+    const offenders = shipped().filter((path) => RETIRED_HOSTS.test(source(path)));
+    expect(offenders).toEqual([]);
+  });
+
+  /**
+   * Every request the app makes goes through an Apple framework: WeatherKit,
+   * MapKit, and the download of Apple's own weather mark. JavaScript makes
+   * none, so there is no host to declare, no key to ship and nothing for App
+   * Transport Security to except.
+   */
+  it('makes no request from JavaScript', () => {
+    const js = shipped().filter((path) => path.startsWith('src') && /\.tsx?$/.test(path));
+    expect(js.length).toBeGreaterThan(0);
+    for (const path of js) {
+      expect([path, /\bfetch\(|XMLHttpRequest|new WebSocket/.test(source(path))]).toEqual([path, false]);
+    }
+  });
+
+  it('carries no App Transport Security exception for any host', () => {
+    expect(appPlist).not.toMatch(/NSExceptionDomains/);
   });
 });
 
@@ -231,19 +310,18 @@ describe('privacy manifests', () => {
   });
 
   /**
-   * City-level location reaches Open-Meteo and an IP lookup, both of which
-   * can log it. docs/app-store.md derives the nutrition label from this.
+   * Nothing reaches the developer or a third party. The chosen city goes to
+   * Apple twice, as a search through MapKit and as the coordinates WeatherKit
+   * forecasts, and Apple's App Privacy guidance says a developer is "not
+   * responsible for disclosing data collected by Apple". docs/app-store.md
+   * derives the label, "Data Not Collected", from this and explains it.
    */
   it.each([
     ['app', app],
     ['widget', widget],
-  ])('the %s declares coarse location, for the app, unlinked, and nothing else', (_name, manifest) => {
-    expect(Array.from(manifest.matchAll(/<string>(NSPrivacyCollectedDataType\w+)<\/string>/g), (m) => m[1])).toEqual([
-      'NSPrivacyCollectedDataTypeCoarseLocation',
-      'NSPrivacyCollectedDataTypePurposeAppFunctionality',
-    ]);
-    expect(plistBool(manifest, 'NSPrivacyCollectedDataTypeLinked')).toBe(false);
-    expect(plistBool(manifest, 'NSPrivacyCollectedDataTypeTracking')).toBe(false);
+  ])('the %s declares that it collects nothing', (_name, manifest) => {
+    expect(manifest).toMatch(/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/);
+    expect(manifest).not.toMatch(/<key>NSPrivacyCollectedDataType<\/key>/);
   });
 
   /** Both processes open the App Group suite, and fall back to their own. */

@@ -40,7 +40,7 @@ ios/                      the Xcode project. TWO TARGETS. COMMITTED. SOURCE.
   SimplePhoneWidget/      Swift for the WidgetKit extension.
 modules/launcher-native/  Swift for the local Expo module.          COMMITTED. SOURCE.
 src/                      the React Native app. TypeScript, strict.
-scripts/                  the native test runner, and brand asset generation.
+scripts/                  the two native test runners, and brand asset generation.
 docs/                     teaching notes (part 4 is the relay cover), and app-store.md,
                           the release.
 ```
@@ -155,8 +155,10 @@ Point sizes are two separate tables. Do not mix them:
 - Widget and in-app preview: **20 / 28 / 36 / 44**
 - In-app list rows: **17 / 22 / 28 / 34**
 
-The App Group id lives in two entitlements plists that must match byte for byte. A stray space fails
-signing with a message that does not mention the group:
+The App Group id lives in two entitlements plists that must match byte for byte. Both also carry
+`com.apple.developer.weatherkit`, so the two files are identical as a whole, and
+`appGroup.test.ts` compares them that way. A stray space fails signing with a message that does not
+mention the group:
 
 ```bash
 plutil -p ios/SimplePhone/SimplePhone.entitlements
@@ -177,6 +179,40 @@ last app in a group deletes its container: export the data first. See the README
 the free-team build".
 
 ---
+
+## Weather is WeatherKit, in both processes
+
+The widget fetches its own strip (`WeatherFetcher.swift`, in the extension) and is the only writer
+of `weather_cache`. The app fetches only the preview on the Weather screen, through the module
+(`WeatherForecast.swift`), and never writes that key. City search is Apple Maps, also through the
+module (`CitySearch.swift`). Nothing else is reached: no third-party API, no IP lookup, no `fetch`
+from JavaScript, and `release.test.ts` fails if any of that comes back.
+
+- **Both targets carry the entitlement, and both App IDs need the WeatherKit app service.** The
+  service is a second switch in Certificates, Identifiers & Profiles, apart from the capability that
+  automatic signing sets. Without it the build signs, installs and runs, and every WeatherKit call
+  fails authentication (`WDSJWTAuthenticatorServiceListener.Errors Code=2` in the device log), so the
+  widget sits on its cache forever. Suspect that before suspecting code.
+- **The Apple Weather mark is required, not decoration.** WeatherKit's terms want the mark wherever
+  its data is shown, plus a link to its other data sources. The widget draws the text form: the
+  Apple logo (`\u{F8FF}`) and the Weather app's name in the app's language (Weather, Tempo,
+  Tiempo, 天気), as Apple's own localized mark does. The Weather screen draws the mark and the link
+  under the preview. Do not remove either.
+- **No location permission, and no guessed city.** The user types a city. With none set, the widget
+  shows its empty label and makes no call; there is no fallback place anywhere. Adding CoreLocation
+  means a usage description in four languages, a privacy answer and a test change, on purpose.
+- **WeatherKit's conditions are mapped twice, and the day zone is read twice.**
+  `WeatherCondition.init(weatherKit:)` and `WeatherSnapshot.utcOffset(ofMidnight:)` in Swift draw
+  the widget; `WEATHERKIT_BUCKETS` and `utcOffsetOfMidnight` in `src/domain/forecast.ts` draw the
+  preview. `forecast.test.ts` reads the Swift table and runs the Swift suite's offset cases.
+- **`Deadline.swift` is one file in two places**, `ios/SimplePhoneWidget/` and
+  `modules/launcher-native/ios/`, byte-identical: the widget and the module cannot share a file.
+  `release.test.ts` compares them. Change both or neither.
+- **`WeatherCondition.swift`, `WeatherSnapshot.swift`, `WeatherSettings.swift` and `Deadline.swift`
+  import only Foundation**, so `./scripts/test-weather` can compile them on the Mac, and the script
+  refuses any other import. WeatherKit stays in `WeatherFetcher.swift`.
+- **The refresh interval is a price.** The membership includes 500,000 WeatherKit calls a month for
+  every user together, and each hourly widget refresh that fetches is one. See `docs/app-store.md`.
 
 ## The deep link scheme is `simplephonern`
 
@@ -268,6 +304,14 @@ They look like bugs. They are faithful ports of deliberate behavior:
 - "Choose from catalog" prefills the form only. It never adds or saves anything.
 - Empty-state text uses the theme's font family but not the theme's size.
 - The list has no separators.
+- The weather widget has three labels and they are not interchangeable: "weather is off in TSP",
+  "set your city in TSP", and "forecast unavailable" for a chosen city with nothing to draw for it.
+  The first two fetch nothing. There is no stand-in city, even when the App Group cannot be read,
+  and one city's cache is never drawn for another (`WeatherSettings.drawable`): right after a change
+  of city, a failed fetch says "forecast unavailable" rather than showing the old city's week.
+- The weather widget's days follow the zone WeatherKit cut them in, read off the dates it returns
+  (`WeatherSnapshot.utcOffset(ofMidnight:)`). WeatherKit returns no time zone; do not "fix" it to
+  the device's zone or to a zone looked up from the coordinates.
 - Returning to a card **after ignoring the previous one** shows the phrase change. One paint cannot
   serve both the return and the next launch, and this is the chosen place to pay it. "Fixing" it by
   always keeping the line reintroduces a phrase that never changes. See `docs/native-notes.md`,
@@ -281,6 +325,7 @@ They look like bugs. They are faithful ports of deliberate behavior:
 npm install
 npx tsc --noEmit
 npm test
+./scripts/test-relay-gate && ./scripts/test-weather
 cd ios && pod install && cd ..    # only after a JS dependency change
 npx expo run:ios
 ```
@@ -326,7 +371,12 @@ places where being wrong is SILENT rather than loud:
 | `parseQuoteCounts` | a settings screen crashing on a stale blob |
 | App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero |
 | Release config (`release.test.ts`) | an upload refused, a review question, a widget version mismatch |
-| Swift twins of TS data (fallback rows, empty label) | a widget that disagrees with its preview |
+| Swift twins of TS data (fallback rows, empty label, WeatherKit conditions and glyphs, the weather mark) | a widget that disagrees with its preview |
+| `parseForecast`, `parseSearch`, `parseResolve`, `parseAttribution` | a preview, a city search or an attribution that breaks on the answer that actually arrives |
+| No retired hosts, no `fetch` in `src/`, the WeatherKit entitlement (`release.test.ts`) | a third party back in the privacy answer, or a widget that can never authenticate |
+| `WeatherSnapshot` and `WeatherCondition` (native) | a strip that names yesterday, shifts at the wrong midnight, or blanks after an update |
+| `WeatherSettings.drawable` and `absence` (native) | another city's week drawn as yours, or "set your city" with weather switched off |
+| `firstOf`, the deadline race (native) | a widget that hangs on a WeatherKit call, or a search that outlives its screen |
 | `RelayGate` (native) | a pinned cover with no way out: a launcher that never launches |
 | `RelayReturn` (native) | a missed phrase that cannot be recovered, or one offered forever |
 | `RelayRoute` and `RelayAllowance` (native), widget link to target | an open redirect onto every other app, or a widget row that opens nothing or the wrong thing |
@@ -349,10 +399,11 @@ Rules that keep it useful:
 `"types": ["jest", "node"]` in `tsconfig.json` is load-bearing: without it the
 test globals do not resolve and `npx tsc --noEmit` fails on every suite.
 
-### The one native suite
+### The two native suites
 
 ```bash
 ./scripts/test-relay-gate
+./scripts/test-weather
 ```
 
 `jest-expo` cannot load Swift and the app target has no XCTest bundle, so this
@@ -368,6 +419,18 @@ tell you. It is also why anything needing a window lives in `QuoteScreen` instea
 
 Time is always an argument here, never a wait: `durationElapsed(_:)` and
 `consume(at:)` are called by hand, which is what keeps the cases deterministic.
+
+`./scripts/test-weather` does the same for the weather widget: it compiles
+`WeatherCondition.swift`, `WeatherSnapshot.swift`, `WeatherSettings.swift` and
+`Deadline.swift` against `scripts/weather-tests.swift`. WeatherKit never runs
+there; the fetcher hands `WeatherSnapshot.build` plain values and so do the
+cases. The deadline cases are the only ones that use real time, tens of
+milliseconds of it. Run it whenever you touch those files or the fetcher.
+
+Both scripts check the Foundation-only rule before compiling. The Mac has
+WidgetKit, SwiftUI and WeatherKit, so a stray import of any of them would still
+build there; only UIKit would not. A script that trusted the compiler would
+pass a file the rule forbids.
 
 Full Xcode.app is required. Command Line Tools alone cannot build an iOS app.
 

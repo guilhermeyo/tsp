@@ -37,21 +37,72 @@ struct WeatherWidgetView: View {
         // construct and this one is identical for all five columns.
         let formatter = Self.weekdayFormatter(language: entry.language, timeZone: snapshot.timeZone)
 
-        return HStack(alignment: .top, spacing: 0) {
-            ForEach(days.indices, id: \.self) { index in
-                column(
-                    day: days[index],
-                    isToday: index == 0,
-                    snapshot: snapshot,
-                    metrics: metrics,
-                    formatter: formatter)
+        return VStack(spacing: 4) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(days.indices, id: \.self) { index in
+                    column(
+                        day: days[index],
+                        isToday: index == 0,
+                        snapshot: snapshot,
+                        metrics: metrics,
+                        formatter: formatter)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if !entry.isSample {
+                attribution
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // `contentMarginsDisabled()` means the system adds none, so these are
-        // the widget's only margins.
+        // the widget's only margins. Less at the bottom, where the mark sits.
         .padding(.horizontal, 8)
-        .padding(.vertical, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+    }
+
+    /// The Apple Weather mark, which WeatherKit's terms require wherever its
+    /// data is shown, the widget included. A review has rejected an app that
+    /// carried it only on a credits screen.
+    ///
+    /// The text form, not the downloaded image: it takes the theme's colour on
+    /// either background with no asset to cache, and the Apple logo is the
+    /// system font's U+F8FF, so it renders only on Apple platforms, which is
+    /// the only place this runs.
+    ///
+    /// In the app's language, because Apple's own mark is: the image
+    /// WeatherKit serves a pt-BR phone reads " Tempo", the Weather app's name
+    /// there. See `attributionName(language:)`.
+    ///
+    /// The legal link the terms ask for beside it cannot live here, because a
+    /// widget cannot open a web page, only its app. The whole widget opens the
+    /// Weather screen, which carries the link under its own mark.
+    ///
+    /// 10pt and one line, sized against the smallest medium widget iOS 17 runs
+    /// on (the SE's, 148pt tall): the extra-large strip plus this line is 141.
+    private var attribution: some View {
+        let name = Self.attributionName(language: entry.language)
+        // `verbatim`, so the build does not extract a trademark into the
+        // string catalog as something to translate.
+        return Text(verbatim: "\u{F8FF} \(name)")
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(theme.textColor.opacity(0.45))
+            .lineLimit(1)
+            .accessibilityLabel(Text(verbatim: "Apple \(name)"))
+    }
+
+    /// The Weather app's name as Apple spells it in each language, which is
+    /// the word in Apple's localized mark. Chosen by primary subtag, like
+    /// `emptyMessage`. TWIN: `APPLE_WEATHER_NAMES` in src/domain/attribution.ts,
+    /// which the Weather screen draws when it has no image, and which
+    /// attribution.test.ts holds to this switch.
+    private static func attributionName(language: String) -> String {
+        switch language.lowercased().prefix(2) {
+        case "pt": return "Tempo"
+        case "es": return "Tiempo"
+        case "ja": return "天気"
+        default: return "Weather"
+        }
     }
 
     private func column(
@@ -98,7 +149,7 @@ struct WeatherWidgetView: View {
         // Not `LauncherRowLabel`: that type is the launcher's row, sized from
         // `theme.widgetPointSize`, and borrowing it here would tie two
         // unrelated layouts together.
-        Text(Self.emptyMessage(language: entry.language))
+        Text(Self.emptyMessage(language: entry.language, absence: entry.absence))
             .font(theme.font.font(size: 15))
             .foregroundStyle(theme.textColor.opacity(0.55))
             .multilineTextAlignment(.center)
@@ -166,17 +217,38 @@ struct WeatherWidgetView: View {
     /// `language` from. Taking the first two characters is blind to the
     /// separator, so both spellings land on the same case.
     ///
-    /// These four strings are hardcoded Swift while every other string in the
+    /// These strings are hardcoded Swift while every other string in the
     /// product moved to a shared catalog, and that is not an oversight: a
     /// widget extension's `Bundle.main` is the .appex, so this process cannot
     /// see the app bundle's quotes.json and has nothing to share. "TSP" is the
     /// brand and is the same in all four.
-    private static func emptyMessage(language: String) -> String {
-        switch language.lowercased().prefix(2) {
-        case "pt": return "defina sua cidade no TSP"
-        case "es": return "define tu ciudad en TSP"
-        case "ja": return "TSPで都市を設定"
-        default: return "set your city in TSP"
+    ///
+    /// One label per `WeatherAbsence`: off, no city, and a city with no
+    /// forecast yet are three different things to do about it.
+    private static func emptyMessage(language: String, absence: WeatherAbsence) -> String {
+        let code = language.lowercased().prefix(2)
+        switch absence {
+        case .off:
+            switch code {
+            case "pt": return "clima desligado no TSP"
+            case "es": return "clima desactivado en TSP"
+            case "ja": return "TSPで天気はオフ"
+            default: return "weather is off in TSP"
+            }
+        case .noCity:
+            switch code {
+            case "pt": return "defina sua cidade no TSP"
+            case "es": return "define tu ciudad en TSP"
+            case "ja": return "TSPで都市を設定"
+            default: return "set your city in TSP"
+            }
+        case .unavailable:
+            switch code {
+            case "pt": return "previsão indisponível"
+            case "es": return "pronóstico no disponible"
+            case "ja": return "予報を取得できません"
+            default: return "forecast unavailable"
+            }
         }
     }
 }

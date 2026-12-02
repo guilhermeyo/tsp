@@ -32,7 +32,8 @@ All four are explained in `AGENTS.md`.
 ## Working here
 
 - `npx tsc --noEmit`, `npm test` and `npm run lint` must all be clean before you claim anything is
-  done, and `./scripts/test-relay-gate` too when the relay or the cover changed.
+  done, and `./scripts/test-relay-gate` too when the relay or the cover changed, and
+  `./scripts/test-weather` when the weather widget's Swift changed.
 - The App Store build is `com.guilherme44.tsp`. Releasing is in `docs/app-store.md`; archive and
   export locally if asked, but never upload or submit on your own initiative.
 - Comment the native side generously and the obvious TypeScript not at all. The point of this repo

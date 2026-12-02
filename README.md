@@ -67,10 +67,14 @@ a shared container that the widget reads.
 The **Apps** screen puts a live preview of the widget directly above the list you are editing, so
 reordering is a direct-manipulation act rather than a guess followed by a home-screen check.
 
-The **Weather** strip is optional and asks for nothing. It never requests your location. You type a
-city, and what gets stored is a name and a rounded pair of coordinates. Data comes from
-[Open-Meteo](https://open-meteo.com); the data is CC BY 4.0 and attributed in the app, and the
-free API's own terms are non-commercial only (see `docs/app-store.md`, "Review risks").
+The **Weather** strip is optional and asks for nothing. It never requests your location, and it
+never guesses one: until you type a city, the widget says to set one. Apple Maps finds the city, and
+what gets stored is a name and a pair of coordinates rounded to about a kilometre. The forecast is
+Apple Weather, through WeatherKit, which the widget calls itself, in Swift. The Apple Weather mark
+sits under the strip and under the in-app preview, with the link to its data sources on the Weather
+screen, because WeatherKit's terms ask for both wherever its data is shown. Everything the app sends
+goes to Apple through Apple's frameworks; there is no third-party service and no request from
+JavaScript (`docs/app-store.md`, "App Privacy").
 
 **Language** changes four things at once: the interface, the bundled app names, the bundled phrases,
 and the weekday names in the weather widget. The bundled app names are localised rather than fixed,
@@ -145,13 +149,13 @@ modules/launcher-native/  a local Expo module in Swift. The config bridge.
 src/
   app/                    screens (expo-router).
   components/             shared views.
-  domain/                 pure logic: quotes, deep links, bundled defaults, weather codes.
+  domain/                 pure logic: quotes, bundled defaults, the forecast and city search.
   i18n/                   four languages, interface strings included.
   store/                  the config store and the JSON contract with Swift.
   theme/                  fonts and sizing tables.
 docs/native-notes.md      the teaching document for the native half.
 docs/app-store.md         the release: metadata, privacy answers, what is left to do by hand.
-scripts/                  the native test runner, and brand asset generation.
+scripts/                  the two native test runners, and brand asset generation.
 AGENTS.md                 the rules file. Read it before writing code here.
 ```
 
@@ -179,13 +183,16 @@ wrong. They are the parts worth reading before changing anything.
 | Config as a JSON string | Never object bridging. Bridging coerces `true` to `1` and Swift then throws away every app you added, silently. |
 | App Group id in five files | Byte identical in both entitlements, or signing fails with an unrelated error. Equal in three Swift files too, which a test checks. |
 | Widget `kind` string frozen | Renaming it blanks every widget already placed, permanently, with no migration API. |
+| WeatherKit in both processes | The widget fetches its own strip; the app fetches its preview. Both are entitled, and both App IDs need the WeatherKit app service. |
 
 ## Tests
 
 `npx tsc --noEmit` and `npm test` both have to be clean before anything is called done. TypeScript is
-strict, with no `any` and no `@ts-ignore`.
+strict, with no `any` and no `@ts-ignore`. The native half has two suites of its own that `npm test`
+cannot run, `./scripts/test-relay-gate` and `./scripts/test-weather`, which compile the real Swift
+files on the Mac.
 
-There are 365 tests, and the suite has an opinion about what deserves one. Everything worth testing
+There are 439 jest tests, and the suite has an opinion about what deserves one. Everything worth testing
 here is a pure function, and the coverage concentrates on the places where being wrong is
 **silent** rather than loud:
 
@@ -196,8 +203,9 @@ here is a pure function, and the coverage concentrates on the places where being
 | a widget link, encoded by the widget and decided by the app (native) | a widget tap that opens nothing, or the wrong thing |
 | quote stats parsing | a settings screen that crashes on a stale blob |
 | the App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero, while the app looks fine |
-| the release config: bundle ids, versions, signing, privacy manifests | an upload refused, or a review question, weeks later |
-| the Swift twins of TypeScript data | a widget that disagrees with the preview drawn of it |
+| the release config: bundle ids, versions, signing, entitlements, privacy manifests, no retired hosts | an upload refused, or a review question, weeks later |
+| the Swift twins of TypeScript data, WeatherKit's conditions included | a widget that disagrees with the preview drawn of it |
+| the forecast, the day boundaries and the cache (native) | a strip that names yesterday, or blanks after an update |
 
 Three rules keep it useful:
 
@@ -515,7 +523,8 @@ plutil -p ios/SimplePhone/SimplePhone.entitlements
 plutil -p ios/SimplePhoneWidget/SimplePhoneWidget.entitlements
 ```
 
-Both must print the same single-element array.
+Both must print the same dictionary: the WeatherKit entitlement and the single-element group
+array. The two files are byte-identical, and a test holds them to that.
 
 The id is also a Swift literal in `ConfigStore.swift` (the widget), `QuoteCatalog.swift` (the app)
 and `LauncherNativeModule.swift` (the Expo module). A drift there is worse than a stray space in a
@@ -814,6 +823,10 @@ Neither is the Settings root. There is no public API for that, on purpose.
 `calshow://` and `photos-redirect://` are still in the catalog, never in the defaults. They are
 undocumented rather than private, and launchers on the store use them; if a review objects, deleting
 those two entries is the whole fix.
+
+**Weather attribution.** WeatherKit's terms require the Apple Weather mark and a link to its data
+sources wherever its data is shown. Both are on the Weather screen, and the mark is under the
+widget's strip; `docs/app-store.md` has the reasoning and the one rejection on record.
 
 Two more exposures inherent to the genre:
 
