@@ -188,6 +188,35 @@ enum WeatherTests {
     check(decoded?.timeZone.secondsFromGMT() == -10800, "its offset is read back")
   }
 
+  // MARK: - What the widget may draw
+
+  static func settings(_ json: String) -> WeatherSettings {
+    (try? JSONDecoder().decode(WeatherSettings.self, from: Data(json.utf8))) ?? .default
+  }
+
+  static let joinvilleOn = settings(#"{"enabled":true,"latitude":-26.3,"longitude":-48.85,"placeName":"Joinville"}"#)
+
+  /// The city changed and the fetch failed: the old city's week must not be
+  /// drawn as the new one's.
+  static func testOnlyTheChosenCityIsDrawn() {
+    let saoPaulo = zone("America/Sao_Paulo")
+    let cached = snapshot(in: saoPaulo, device: saoPaulo)
+    check(joinvilleOn.drawable(cached) != nil, "the chosen city's cache is drawn")
+    let lisbon = settings(#"{"enabled":true,"latitude":38.71,"longitude":-9.14,"placeName":"Lisboa"}"#)
+    check(lisbon.drawable(cached) == nil, "another city's cache is not")
+    check(lisbon.absence == .unavailable, "and the label says the forecast is unavailable")
+  }
+
+  static func testOffAndCitylessDrawNothing() {
+    let saoPaulo = zone("America/Sao_Paulo")
+    let cached = snapshot(in: saoPaulo, device: saoPaulo)
+    let off = settings(#"{"enabled":false,"latitude":-26.3,"longitude":-48.85,"placeName":"Joinville"}"#)
+    check(off.drawable(cached) == nil, "switched off draws no cache")
+    check(off.absence == .off, "and says weather is off, not to set a city")
+    check(WeatherSettings.default.drawable(cached) == nil, "no city draws no cache")
+    check(WeatherSettings.default.absence == .noCity, "and asks for a city")
+  }
+
   // MARK: - Settings
 
   static func testOnlyAChosenCityIsFetched() {
@@ -203,7 +232,65 @@ enum WeatherTests {
     check(WeatherSettings.default.place == nil, "the default has no city")
   }
 
-  static func main() {
+  // MARK: - The deadline
+
+  /// A wait that ignores cancellation, like a framework call that hangs.
+  static func stubborn(_ seconds: Double) async -> Int {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { continuation.resume(returning: 1) }
+    }
+  }
+
+  static func testTheFasterSideWins() async {
+    let value = try? await firstOf(timeout: 1) { 42 }
+    check(value == 42, "an answer before the deadline is returned")
+
+    let fired = Flag()
+    let started = Date()
+    do {
+      _ = try await firstOf(timeout: 0.05, onTimeout: { fired.set() }) { await stubborn(2) }
+      check(false, "a hung call is cut off at the deadline")
+    } catch {
+      check(error is DeadlinePassed, "a hung call is cut off at the deadline")
+      check(Date().timeIntervalSince(started) < 0.5, "without waiting for the call to give up")
+      check(fired.value, "and the caller is told, to cancel its own work")
+    }
+
+    let quiet = Flag()
+    _ = try? await firstOf(timeout: 1, onTimeout: { quiet.set() }) { 1 }
+    check(!quiet.value, "a call that answers never fires the timeout")
+  }
+
+  static func testErrorsAndCancellationPassThrough() async {
+    struct Boom: Error {}
+    do {
+      _ = try await firstOf(timeout: 1) { () async throws -> Int in throw Boom() }
+      check(false, "the call's own error comes back")
+    } catch {
+      check(error is Boom, "the call's own error comes back")
+    }
+
+    let started = Date()
+    let task = Task { try await firstOf(timeout: 5) { await stubborn(2) } }
+    try? await Task.sleep(nanoseconds: 50_000_000)
+    task.cancel()
+    let result = await task.result
+    if case .failure(let error) = result {
+      check(error is CancellationError, "cancelling the caller cancels the race")
+    } else {
+      check(false, "cancelling the caller cancels the race")
+    }
+    check(Date().timeIntervalSince(started) < 0.5, "at once, not when the call gives up")
+  }
+
+  final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var raised = false
+    func set() { lock.withLock { raised = true } }
+    var value: Bool { lock.withLock { raised } }
+  }
+
+  static func main() async {
     testConditionsBucketIntoGlyphs()
     testAnUnknownConditionClaimsNothing()
 
@@ -219,6 +306,11 @@ enum WeatherTests {
     testTheCacheIsForOnePlace()
     testAnOlderBuildsCacheStillDecodes()
     testOnlyAChosenCityIsFetched()
+    testOnlyTheChosenCityIsDrawn()
+    testOffAndCitylessDrawNothing()
+
+    await testTheFasterSideWins()
+    await testErrorsAndCancellationPassThrough()
 
     print("")
     if failures == 0 {

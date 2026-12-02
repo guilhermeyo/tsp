@@ -14,11 +14,21 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
-swiftc -O \
-  "$root/ios/SimplePhoneWidget/WeatherCondition.swift" \
-  "$root/ios/SimplePhoneWidget/WeatherSnapshot.swift" \
-  "$root/ios/SimplePhoneWidget/WeatherSettings.swift" \
-  "$root/scripts/weather-tests.swift" \
-  -o "$out/weather-tests"
+files=(
+  "$root/ios/SimplePhoneWidget/WeatherCondition.swift"
+  "$root/ios/SimplePhoneWidget/WeatherSnapshot.swift"
+  "$root/ios/SimplePhoneWidget/WeatherSettings.swift"
+  "$root/ios/SimplePhoneWidget/Deadline.swift"
+)
+
+# The Mac has WeatherKit, WidgetKit and SwiftUI too, so an import of any of
+# them would still compile here and pass, while making the file something this
+# suite no longer tests the way the widget builds it. Refuse it outright.
+if grep -nE '^import ' "${files[@]}" | grep -vE ':import Foundation$'; then
+  echo "test-weather: these files may import only Foundation" >&2
+  exit 1
+fi
+
+swiftc -O "${files[@]}" "$root/scripts/weather-tests.swift" -o "$out/weather-tests"
 
 "$out/weather-tests"

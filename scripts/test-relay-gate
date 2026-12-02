@@ -12,13 +12,22 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
-swiftc -O \
-  "$root/ios/SimplePhone/RelayGate.swift" \
-  "$root/ios/SimplePhone/RelayReturn.swift" \
-  "$root/ios/SimplePhone/RelayRoute.swift" \
-  "$root/ios/SimplePhoneWidget/DeepLink.swift" \
-  "$root/ios/SimplePhoneWidget/LauncherApp.swift" \
-  "$root/scripts/relay-gate-tests.swift" \
-  -o "$out/relay-gate-tests"
+files=(
+  "$root/ios/SimplePhone/RelayGate.swift"
+  "$root/ios/SimplePhone/RelayReturn.swift"
+  "$root/ios/SimplePhone/RelayRoute.swift"
+  "$root/ios/SimplePhoneWidget/DeepLink.swift"
+  "$root/ios/SimplePhoneWidget/LauncherApp.swift"
+)
+
+# A UIKit import fails to compile here, but WidgetKit or SwiftUI would not:
+# the Mac has both. Either would quietly change what these files are, so the
+# rule is checked, not trusted.
+if grep -nE '^import ' "${files[@]}" | grep -vE ':import Foundation$'; then
+  echo "test-relay-gate: these files may import only Foundation" >&2
+  exit 1
+fi
+
+swiftc -O "${files[@]}" "$root/scripts/relay-gate-tests.swift" -o "$out/relay-gate-tests"
 
 "$out/relay-gate-tests"

@@ -213,6 +213,15 @@ describe('WeatherKit', () => {
     expect(plistBool(plist, 'com\\.apple\\.developer\\.weatherkit')).toBe(true);
   });
 
+  /**
+   * The widget and the module each race WeatherKit against a deadline with
+   * the same code, which neither binary can share with the other. A fix made
+   * in one copy and not the other is a hang that only one of them has.
+   */
+  it('runs the same deadline in the widget and the module', () => {
+    expect(source('modules/launcher-native/ios/Deadline.swift')).toBe(source('ios/SimplePhoneWidget/Deadline.swift'));
+  });
+
   it('is linked into the module that calls it', () => {
     expect(source('modules/launcher-native/ios/LauncherNative.podspec')).toMatch(/s\.frameworks\s*=.*'WeatherKit'/);
   });
