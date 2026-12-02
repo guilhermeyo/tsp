@@ -8,6 +8,8 @@ import {
   parseForecast,
   previewRequest,
   SYMBOLS,
+  utcOffsetOfMidnight,
+  weekdayLabel,
   WEATHERKIT_BUCKETS,
   WEATHERKIT_CONDITIONS,
   type Forecast,
@@ -199,5 +201,49 @@ describe('previewRequest', () => {
 
   it('does not ask again for a change of unit', () => {
     expect(previewRequest({ ...joinville, unit: 'fahrenheit' })?.key).toBe(previewRequest(joinville)?.key);
+  });
+});
+
+/**
+ * The widget reads the zone WeatherKit cut its days in off the days
+ * themselves, and the preview must read the same one, or the two label the
+ * same column with different weekdays. These are the Swift suite's cases
+ * (scripts/weather-tests.swift), with each zone's midnight of 2026-12-02, a
+ * Wednesday, written out in UTC.
+ */
+describe('utcOffsetOfMidnight, twin of the widget', () => {
+  const H = 3600;
+  const saoPaulo = -3 * H;
+  const midnight = {
+    saoPaulo: Date.UTC(2026, 11, 2, 3),
+    tokyo: Date.UTC(2026, 11, 1, 15),
+    kolkata: Date.UTC(2026, 11, 1, 18, 30),
+    kathmandu: Date.UTC(2026, 11, 1, 18, 15),
+    honolulu: Date.UTC(2026, 11, 2, 10),
+    auckland: Date.UTC(2026, 11, 1, 11),
+    apia: Date.UTC(2026, 11, 1, 11),
+  };
+
+  it.each([
+    ["the phone's own city", midnight.saoPaulo, -48.85, saoPaulo, saoPaulo],
+    ['Tokyo fetched from Brazil, if the days were cut in Brazil', midnight.saoPaulo, 139.69, saoPaulo, saoPaulo],
+    ['Tokyo', midnight.tokyo, 139.69, saoPaulo, 9 * H],
+    ['half-hour zones', midnight.kolkata, 77.2, saoPaulo, 19_800],
+    ['quarter-hour zones', midnight.kathmandu, 85.3, saoPaulo, 20_700],
+    ['Honolulu', midnight.honolulu, -157.8, saoPaulo, -10 * H],
+    ['Auckland from abroad, by its longitude', midnight.auckland, 174.76, saoPaulo, 13 * H],
+    ['Auckland at home', midnight.auckland, 174.76, 13 * H, 13 * H],
+    ['Samoa at home, where the longitude alone would say -11', midnight.apia, -171.76, 13 * H, 13 * H],
+  ])('%s', (_case, startMs, longitude, device, expected) => {
+    expect(utcOffsetOfMidnight(startMs, longitude, device)).toBe(expected);
+  });
+
+  it.each([
+    ['São Paulo', midnight.saoPaulo, saoPaulo],
+    ['Tokyo', midnight.tokyo, 9 * H],
+    ['Honolulu', midnight.honolulu, -10 * H],
+    ['Auckland', midnight.auckland, 13 * H],
+  ])('labels %s on its own Wednesday, whatever zone runs the test', (_city, startMs, offset) => {
+    expect(weekdayLabel(startMs, offset, 'en')).toBe('wed');
   });
 });

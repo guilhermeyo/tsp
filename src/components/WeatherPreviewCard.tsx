@@ -8,6 +8,8 @@ import {
   parseForecast,
   previewRequest,
   SYMBOLS,
+  utcOffsetOfMidnight,
+  weekdayLabel,
   type Forecast,
 } from '@/domain/forecast';
 import type { AppLanguage, Theme, Weather } from '@/domain/types';
@@ -42,26 +44,19 @@ type State =
 const COLUMNS = 5;
 
 /**
- * Noon of the day WeatherKit cut, so a timezone shift cannot roll the label
- * onto the wrong day, labelled in the device's zone, which is the zone
- * WeatherKit cut the days in as far as anyone has measured.
+ * The zone the forecast's days were cut in, read off the first day exactly as
+ * the widget reads it, so the two label the same columns with the same days.
  *
- * `language` is the stored app tag. Nothing here ships weekday data: Hermes
- * delegates `Intl` to the platform ICU on iOS, so these abbreviations come
- * from Foundation, the same source the widget's SwiftUI twin reads through
- * `Locale(identifier:)`. That is also why this is the one line on this screen
- * whose output cannot be verified by reading the code.
+ * Nothing here ships weekday data: Hermes delegates `Intl` to the platform
+ * ICU on iOS, so the abbreviations come from Foundation, the same source the
+ * widget's SwiftUI twin reads through `Locale(identifier:)`. That is also why
+ * the labels are the one line on this screen whose output cannot be verified
+ * by reading the code.
  */
-function weekdayLabel(start: Date, language: AppLanguage): string {
-  const noon = new Date(start.getTime() + 12 * 60 * 60 * 1000);
-  // Lowercased with the SAME language that produced it, mirroring the Swift
-  // twin's `lowercased(with: formatter.locale)`. A bare `toLowerCase()` is not
-  // good enough for the same reason it is not good enough there: Turkish maps a
-  // dotted I differently. Lowercase because that is TSP's voice, and because
-  // this card is supposed to be indistinguishable from the widget beside it.
-  return new Intl.DateTimeFormat(language, { weekday: 'short' })
-    .format(noon)
-    .toLocaleLowerCase(language);
+function forecastOffset(forecast: Forecast, longitude: number): number {
+  const first = forecast.days[0];
+  if (first === undefined) return 0;
+  return utcOffsetOfMidnight(first.start.getTime(), longitude, -first.start.getTimezoneOffset() * 60);
 }
 
 export function WeatherPreviewCard({
@@ -134,6 +129,7 @@ export function WeatherPreviewCard({
         ? answer.state
         : { status: 'loading' };
 
+  const offset = state.status === 'ok' ? forecastOffset(state.forecast, longitude ?? 0) : 0;
   const color = textColor(theme);
   const dim = theme.isDark ? 'rgba(235, 235, 245, 0.6)' : 'rgba(60, 60, 67, 0.6)';
   const family = fontFamilyFor(theme.font);
@@ -159,7 +155,7 @@ export function WeatherPreviewCard({
           {state.forecast.days.slice(0, COLUMNS).map((day, index) => (
             <View key={day.start.getTime()} style={styles.column}>
               <Text style={[styles.weekday, { color: dim, fontFamily: family }]}>
-                {weekdayLabel(day.start, language)}
+                {weekdayLabel(day.start.getTime(), offset, language)}
               </Text>
               <SymbolView name={SYMBOLS[day.bucket]} size={26} tintColor={color} weight="light" />
               <Text style={[styles.temperature, { color, fontFamily: family }]}>

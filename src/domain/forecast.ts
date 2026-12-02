@@ -204,6 +204,49 @@ export function parseForecast(json: string): Forecast | null {
   return { currentC: isFiniteNumber(currentC) ? currentC : null, days: parsed };
 }
 
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+
+/**
+ * The offset from UTC, in seconds, under which `startMs` is a midnight.
+ *
+ * TWIN of `WeatherSnapshot.utcOffset(ofMidnight:longitude:device:)` in
+ * ios/SimplePhoneWidget/WeatherSnapshot.swift, which explains the rule:
+ * WeatherKit returns no time zone, so the zone its days were cut in is read
+ * off the days. A midnight pins the offset modulo a day; the device's own
+ * offset wins the tie, else the one nearer the place's solar time. The cases
+ * in forecast.test.ts are the Swift suite's.
+ */
+export function utcOffsetOfMidnight(startMs: number, longitude: number, deviceOffsetSeconds: number): number {
+  const seconds = Math.round(startMs / 1000);
+  const residue = (((-seconds % DAY) + DAY) % DAY) || 0;
+  const candidates = [residue - DAY, residue].filter((c) => c >= -12 * HOUR && c <= 14 * HOUR);
+  if (candidates.includes(deviceOffsetSeconds)) return deviceOffsetSeconds;
+
+  // Swift's `Int(_:)` truncates, and `min(by:)` keeps the first of a tie.
+  const solar = Math.trunc((longitude / 15) * HOUR);
+  let best: number | undefined;
+  for (const candidate of candidates) {
+    if (best === undefined || Math.abs(candidate - solar) < Math.abs(best - solar)) best = candidate;
+  }
+  return best ?? deviceOffsetSeconds;
+}
+
+/**
+ * The lowercase short weekday of the day that starts at `startMs`, in a zone
+ * `offsetSeconds` from UTC, as the widget labels it.
+ *
+ * Noon of the day, as the widget anchors it, read as a civil date in that
+ * offset, and then rebuilt as noon of the same date in the device's zone so
+ * `Intl` needs no time zone option. Lowercased with the same language that
+ * produced it: a bare `toLowerCase()` maps Turkish's dotted I wrongly.
+ */
+export function weekdayLabel(startMs: number, offsetSeconds: number, language: string): string {
+  const there = new Date(startMs + (offsetSeconds + 12 * HOUR) * 1000);
+  const noon = new Date(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate(), 12);
+  return new Intl.DateTimeFormat(language, { weekday: 'short' }).format(noon).toLocaleLowerCase(language);
+}
+
 /**
  * Whole degrees in the chosen unit, rounded the way the widget rounds.
  *
