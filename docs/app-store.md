@@ -503,12 +503,14 @@ Leave the sign-in fields empty; there is nothing to sign in to.
   every view with weather data. TSP puts the mark under the widget's strip and under the in-app
   preview, with the link beside the latter; the widget cannot open a web page, and tapping it opens
   that screen. If a review still objects, the review notes already point at both.
-- **The WeatherKit allowance, not App Review's.** The membership includes 500,000 calls a month
-  across every user, and unused calls do not roll over. A placed weather widget makes at most one
-  call an hour (`WeatherProvider.refreshInterval`), about 720 a month, so the free tier covers
-  roughly 690 widgets fetching around the clock, fewer once the Weather screen's previews are
-  counted. Past it, Apple bills by tier. If usage grows, a longer refresh interval is the one knob:
-  two hours halves the cost, and the strip's numbers are daily highs except today's.
+- **The WeatherKit allowance, not App Review's.** The membership includes 500,000 calls a month,
+  and unused calls do not roll over. The allowance belongs to the Unio membership, so any other Unio
+  app that uses WeatherKit draws from the same pool. A phone with the weather widget makes at most
+  one call an hour (`WeatherProvider.refreshInterval`; every placed copy shares the App Group cache),
+  about 720 a month, so the included tier covers roughly 690 phones fetching around the clock. The
+  Weather screen's preview adds a call only when its place has not been fetched in the last 30
+  minutes. Past the tier, Apple bills. **Owner decision before launch:** a two-hour refresh halves
+  the widget's cost, and the strip's numbers are daily highs except today's current reading.
 - **A refused relay is silent.** A widget row tapped in the seconds after it was edited or deleted,
   while the widget still draws the old one, opens TSP instead of the old target
   (`docs/native-notes.md`, "Who the relay answers"). Rare, and deliberate.

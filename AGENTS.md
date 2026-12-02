@@ -201,12 +201,16 @@ from JavaScript, and `release.test.ts` fails if any of that comes back.
 - **No location permission, and no guessed city.** The user types a city. With none set, the widget
   shows its empty label and makes no call; there is no fallback place anywhere. Adding CoreLocation
   means a usage description in four languages, a privacy answer and a test change, on purpose.
-- **WeatherKit's conditions are mapped twice.** `WeatherCondition.init(weatherKit:)` in Swift draws
-  the widget; `WEATHERKIT_BUCKETS` in `src/domain/forecast.ts` draws the preview. `forecast.test.ts`
-  reads the Swift table and fails on any difference.
-- **`WeatherCondition.swift`, `WeatherSnapshot.swift` and `WeatherSettings.swift` import only
-  Foundation**, so `./scripts/test-weather` can compile them on the Mac. WeatherKit stays in
-  `WeatherFetcher.swift`.
+- **WeatherKit's conditions are mapped twice, and the day zone is read twice.**
+  `WeatherCondition.init(weatherKit:)` and `WeatherSnapshot.utcOffset(ofMidnight:)` in Swift draw
+  the widget; `WEATHERKIT_BUCKETS` and `utcOffsetOfMidnight` in `src/domain/forecast.ts` draw the
+  preview. `forecast.test.ts` reads the Swift table and runs the Swift suite's offset cases.
+- **`Deadline.swift` is one file in two places**, `ios/SimplePhoneWidget/` and
+  `modules/launcher-native/ios/`, byte-identical: the widget and the module cannot share a file.
+  `release.test.ts` compares them. Change both or neither.
+- **`WeatherCondition.swift`, `WeatherSnapshot.swift`, `WeatherSettings.swift` and `Deadline.swift`
+  import only Foundation**, so `./scripts/test-weather` can compile them on the Mac, and the script
+  refuses any other import. WeatherKit stays in `WeatherFetcher.swift`.
 - **The refresh interval is a price.** The membership includes 500,000 WeatherKit calls a month for
   every user together, and each hourly widget refresh that fetches is one. See `docs/app-store.md`.
 
@@ -300,8 +304,11 @@ They look like bugs. They are faithful ports of deliberate behavior:
 - "Choose from catalog" prefills the form only. It never adds or saves anything.
 - Empty-state text uses the theme's font family but not the theme's size.
 - The list has no separators.
-- The weather widget with no city says "set your city in TSP" and fetches nothing. There is no
-  stand-in city, even when the App Group cannot be read.
+- The weather widget has three labels and they are not interchangeable: "weather is off in TSP",
+  "set your city in TSP", and "forecast unavailable" for a chosen city with nothing to draw for it.
+  The first two fetch nothing. There is no stand-in city, even when the App Group cannot be read,
+  and one city's cache is never drawn for another (`WeatherSettings.drawable`): right after a change
+  of city, a failed fetch says "forecast unavailable" rather than showing the old city's week.
 - The weather widget's days follow the zone WeatherKit cut them in, read off the dates it returns
   (`WeatherSnapshot.utcOffset(ofMidnight:)`). WeatherKit returns no time zone; do not "fix" it to
   the device's zone or to a zone looked up from the coordinates.
@@ -368,6 +375,8 @@ places where being wrong is SILENT rather than loud:
 | `parseForecast`, `parseSearch`, `parseResolve`, `parseAttribution` | a preview, a city search or an attribution that breaks on the answer that actually arrives |
 | No retired hosts, no `fetch` in `src/`, the WeatherKit entitlement (`release.test.ts`) | a third party back in the privacy answer, or a widget that can never authenticate |
 | `WeatherSnapshot` and `WeatherCondition` (native) | a strip that names yesterday, shifts at the wrong midnight, or blanks after an update |
+| `WeatherSettings.drawable` and `absence` (native) | another city's week drawn as yours, or "set your city" with weather switched off |
+| `firstOf`, the deadline race (native) | a widget that hangs on a WeatherKit call, or a search that outlives its screen |
 | `RelayGate` (native) | a pinned cover with no way out: a launcher that never launches |
 | `RelayReturn` (native) | a missed phrase that cannot be recovered, or one offered forever |
 | `RelayRoute` and `RelayAllowance` (native), widget link to target | an open redirect onto every other app, or a widget row that opens nothing or the wrong thing |
@@ -412,10 +421,16 @@ Time is always an argument here, never a wait: `durationElapsed(_:)` and
 `consume(at:)` are called by hand, which is what keeps the cases deterministic.
 
 `./scripts/test-weather` does the same for the weather widget: it compiles
-`WeatherCondition.swift`, `WeatherSnapshot.swift` and `WeatherSettings.swift`
-against `scripts/weather-tests.swift`. WeatherKit never runs there; the fetcher
-hands `WeatherSnapshot.build` plain values and so do the cases. Run it whenever
-you touch those files or the fetcher. The same Foundation-only rule applies.
+`WeatherCondition.swift`, `WeatherSnapshot.swift`, `WeatherSettings.swift` and
+`Deadline.swift` against `scripts/weather-tests.swift`. WeatherKit never runs
+there; the fetcher hands `WeatherSnapshot.build` plain values and so do the
+cases. The deadline cases are the only ones that use real time, tens of
+milliseconds of it. Run it whenever you touch those files or the fetcher.
+
+Both scripts check the Foundation-only rule before compiling. The Mac has
+WidgetKit, SwiftUI and WeatherKit, so a stray import of any of them would still
+build there; only UIKit would not. A script that trusted the compiler would
+pass a file the rule forbids.
 
 Full Xcode.app is required. Command Line Tools alone cannot build an iOS app.
 

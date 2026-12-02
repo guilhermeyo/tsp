@@ -1013,6 +1013,15 @@ with WeatherKit's own error on failure, never the place. The widget's process ca
 like this; its proof is `weather_cache` in the App Group, copied off the phone with
 `xcrun devicectl device copy from --domain-type appGroupDataContainer`.
 
+## What the widget draws when it cannot draw a forecast
+
+Three labels, from `WeatherSettings.absence`: weather switched off, no city yet, and a chosen city
+with nothing to draw for it. And one rule for the cache, `WeatherSettings.drawable`: only a forecast
+for the chosen place is drawn. The strip prints no city name, so the forecast of the city the user
+just left, drawn under the new one, would be read as the new one's week for as long as the fetch
+kept failing. `getSnapshot` follows the same rule, so a transition never shows what the timeline
+would not. The gallery's invented sample is drawn without Apple's mark: it is not Apple's data.
+
 ## A deadline that is really a deadline
 
 A widget that hangs is worse than one showing an old forecast: while the provider is blocked, the
@@ -1021,9 +1030,15 @@ ten-second sleep.
 
 The obvious tool, a task group with `cancelAll()`, does not work for this. A task group waits for
 every child to finish before it returns, cancelled or not, so a WeatherKit call that ignores
-cancellation would hold the "timed out" answer for as long as it hangs. `firstOf` instead resumes a
-continuation from whichever of two unstructured tasks finishes first, guarded by a lock so it
-resumes exactly once, and cancels the loser without waiting for it.
+cancellation would hold the "timed out" answer for as long as it hangs. `firstOf`, in
+`Deadline.swift`, instead resumes a continuation from whichever of two unstructured tasks finishes
+first, guarded by a lock so it resumes exactly once, and cancels the other: the timer stops sleeping
+the moment the work answers. It sits inside `withTaskCancellationHandler`, so cancelling the caller
+resumes it at once with `CancellationError` instead of waiting out the call.
+
+The file exists twice, byte for byte, in the widget and in the module, because neither binary can
+compile the other's sources. `release.test.ts` compares the two, and `./scripts/test-weather` runs
+the race with real, short timeouts against a call that ignores cancellation.
 
 ## Which day is today
 
@@ -1055,7 +1070,8 @@ the forums passed once the mark was on every view showing weather data, so the w
   system fonts. Text takes the theme's colour on either background and needs no asset. It is drawn
   with `Text(verbatim:)`, so the build does not extract a trademark into the string catalog.
 - **The mark is localized, by Apple.** On a pt-BR phone the image `attribution` serves reads
-  "\u{F8FF} Tempo", the Weather app's name there. So the widget's text form, and the screen's
+  "\u{F8FF} Tempo", the Weather app's name there; the 159 by 42 pixel `combined-mark-light.png`
+  cached on the test phone says exactly that. So the widget's text form, and the screen's
   fallback, use the Weather app's name in the app's language: Weather, Tempo, Tiempo, 天気.
 - **The link** cannot live on the widget. A widget cannot open a web page, only its own app, so the
   whole widget opens the Weather screen and the link sits there.
@@ -1076,9 +1092,13 @@ the completer fills the list, and only the row the user taps is resolved, with
 
 Three things about that are easy to get wrong:
 
-- **The completer is a delegate, not an async function.** `CitySearch.swift` wraps one completer per
-  search in a continuation, so two searches in flight never share state. Its protocol carries no
-  actor annotation, so the conformance is `@preconcurrency` on a `@MainActor` class.
+- **The completer is a delegate, not an async function, and there is one of it.** MapKit means a
+  completer to live as long as the search field and be fed fragments, so it can throttle and refine
+  on its own. `CitySearch.swift` keeps one, with at most one continuation waiting on it; a newer
+  query settles the older one as superseded (JS has dropped that answer already). One trap: setting
+  the same `queryFragment` again calls nothing back, so a repeated query is answered from
+  `results`, and a timed-out one clears the fragment so the next try is really asked. The protocol
+  carries no actor annotation, so the conformance is `@preconcurrency` on a `@MainActor` class.
 - **"Not found" is an answer.** The completer can report `MKError.placemarkNotFound`; that is an
   empty list ("no city matched"), never "could not reach the search".
 - **Answers arrive out of order.** JS shows the newest query's rows even when an older query
