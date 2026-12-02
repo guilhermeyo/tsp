@@ -21,6 +21,7 @@ the build is uploadable; see "Verified" at the end.
 | Minimum iOS | 17.0 | 17.0 |
 | Signing | Unio Innovation Ltda, `QLS3CMFZ92`, automatic | same |
 | App Group | `group.com.guilherme44.tsp` | same |
+| WeatherKit | entitlement and app service | entitlement and app service |
 
 **Why the bundle id changed now.** The app shipped to devices as `com.guilherme44.simple-phone-rn`,
 named after the React Native port rather than the product. Nothing was published under it, so this
@@ -41,8 +42,17 @@ one. In App Store Connect, under Pricing and Availability, also untick "Make thi
 Mac (Apple silicon)" and the Apple Vision Pro equivalent: both would offer a widget launcher where
 there is no home screen for it.
 
+**Why WeatherKit, in both.** The widget fetches the strip itself, in its own process, and the app
+fetches the preview on the Weather screen. Each binary is signed with
+`com.apple.developer.weatherkit`, and each App ID needs WeatherKit enabled twice in Certificates,
+Identifiers & Profiles: under **Capabilities**, which automatic signing does on its own from the
+entitlement, and under **App Services**, which is a separate switch. Apple's developer support says
+a missing app service is the most common reason WeatherKit refuses every call. The refusal looks like
+`WDSJWTAuthenticatorServiceListener.Errors Code=2` in the device log. No file in this repo can show
+that switch, so it is an owner step below.
+
 `src/store/__tests__/release.test.ts` pins every value in the table above against the Xcode project,
-both Info.plists, `app.json` and both privacy manifests, so a drift fails `npm test`.
+both Info.plists, `app.json`, both entitlements and both privacy manifests, so a drift fails `npm test`.
 
 ### Releasing a new version
 
@@ -50,7 +60,7 @@ both Info.plists, `app.json` and both privacy manifests, so a drift fails `npm t
    version) in **all four** build configurations, app and widget, Debug and Release. Also bump
    `version` in `app.json`, which is what the hub's footer prints. The release test fails until all
    of them agree.
-2. `npx tsc --noEmit && npm test && npm run lint && ./scripts/test-relay-gate`
+2. `npx tsc --noEmit && npm test && npm run lint && ./scripts/test-relay-gate && ./scripts/test-weather`
 3. Archive and export:
 
 ```bash
@@ -132,7 +142,7 @@ iOS always opens a widget's own app before the app you tapped. TSP fills that mo
 Touch the screen and the phrase waits for you. Drag down to keep it. Drag sideways to go on.
 
 IT ASKS FOR NOTHING
-No account, no ads, no tracking, no location permission. Your list stays on your phone. The forecast comes from Open-Meteo, for the city you choose: TSP can suggest one from your network, never from GPS.
+No account, no ads, no tracking, no location permission. Your list stays on your phone. The forecast comes from Apple Weather, for the city you choose, and TSP never looks up where you are.
 
 FOUR LANGUAGES
 English, Português, Español and 日本語: the interface, the names of the bundled apps, the phrases and the weekday names in the weather widget.
@@ -155,7 +165,7 @@ O iOS sempre abre o app do widget antes do app que você tocou. O TSP preenche e
 Toque na tela e a frase espera por você. Arraste para baixo para guardá-la. Arraste para o lado para seguir.
 
 NÃO PEDE NADA
-Sem conta, sem anúncios, sem rastreamento, sem permissão de localização. A sua lista fica no seu celular. A previsão vem do Open-Meteo, para a cidade que você escolher: o TSP pode sugerir uma a partir da sua rede, nunca do GPS.
+Sem conta, sem anúncios, sem rastreamento, sem permissão de localização. A sua lista fica no seu celular. A previsão vem do Apple Weather, para a cidade que você escolher, e o TSP nunca procura saber onde você está.
 
 QUATRO IDIOMAS
 Português, English, Español e 日本語: a interface, os nomes dos apps sugeridos, as frases e os dias da semana no widget do tempo.
@@ -194,52 +204,70 @@ Expected rating: **4+**.
 
 | | Needed | Proposal |
 | --- | --- | --- |
-| Support URL | **Required** | `https://guilherme44.com/tsp/` |
-| Privacy Policy URL | **Required** (every app) | `https://guilherme44.com/tsp/privacy/` |
-| Marketing URL | Optional | `https://github.com/guilhermeyo/tsp` |
+| Support URL | **Required** | `https://tsp.unio.dev.br/support` |
+| Privacy Policy URL | **Required** (every app) | `https://tsp.unio.dev.br/privacy` |
+| Marketing URL | Optional | `https://tsp.unio.dev.br` |
 
-The two pages do not exist yet. The blog (`guilherme44/`, Zola, in the lifestyle workspace) is the
-natural home. The support page needs no more than what TSP is, how to add the widget, and a contact
-address. A draft of the privacy page is below.
+The site does not exist yet. Drafts of both pages are below, in English and Portuguese, under "App
+Privacy" and "Support page". Both carry `TODO_CONTACT_EMAIL` where the contact address goes: pick
+the address before publishing, and put the same one in App Store Connect's review contact.
 
 ### Content rights
 
-"Does your app contain, show, or access third-party content?" **Yes**: forecast data from
-Open-Meteo, whose DATA is CC BY 4.0 and attributed in the app's hub, and short quotations, each
-attributed to its author. Then answer that you have the rights to use it. Two items need the
-owner's decision before that answer is true: the quotations, and the terms of the free weather API,
-which are a separate question from the data's licence (see "Review risks").
+"Does your app contain, show, or access third-party content?" **Yes**: forecast data from Apple
+Weather through WeatherKit, licensed by the Apple Developer Program membership and attributed as its
+terms require (the Apple Weather mark wherever the data is shown, and a link to its other data
+sources under the preview), and short quotations, each attributed to its author. Then answer that
+you have the rights to use it. The quotations are the one item that still needs the owner's
+decision before that answer is true.
 
 ---
 
 ## App Privacy (the nutrition label)
 
 Derived from the code, not from intentions. TSP itself runs no server, has no analytics, no crash
-reporter, no advertising SDK and no account, so nothing reaches its developer. It does send requests
-to three third-party services, and Open-Meteo states that it records IP addresses and request URLs
-to monitor API use. Apple counts data that third-party partners can keep, so the honest label is:
+reporter, no advertising SDK and no account. Since the move to WeatherKit it also talks to no third
+party: every request it makes goes through an Apple framework to an Apple service.
 
-**Data collection: Yes.** One data type:
+**Data collection: "No, we do not collect data from this app."** The label then reads **Data Not
+Collected**.
 
-| Data type | Used for | Linked to the user | Used for tracking |
-| --- | --- | --- | --- |
-| Location > **Coarse Location** | App Functionality | No | No |
+Why that is the honest answer, from Apple's own definitions:
 
-What that covers, all of it at city level and none of it precise:
+- Apple defines collecting as "transmitting data off the device in a way that allows you and/or your
+  third-party partners to access it" beyond servicing the request, and third-party partners as
+  "analytics tools, advertising networks, third-party SDKs, or other external vendors whose code
+  you've added to your app". TSP has no server and no such partner, so nothing it sends can be
+  accessed by its developer or a partner at all.
+- What does leave the phone goes to Apple, through Apple's frameworks, and Apple's App Privacy page
+  says, under "You use Apple frameworks or services, such as MapKit": "You are not responsible for
+  disclosing data collected by Apple."
+- WeatherKit's own terms: "Location information is used only to provide weather forecasts, is not
+  associated with any personally identifiable information, and is never tracked between requests."
 
-- The city name the user types into the weather search, sent to `geocoding-api.open-meteo.com`.
-- The chosen city's coordinates, rounded to two decimals (about a kilometre), sent to
-  `api.open-meteo.com` by the widget and by the in-app preview.
-- The first time the Weather screen is opened with no city set, the app asks `ipwho.is` (falling
-  back to `get.geojs.io`) for the city of the network address, to suggest one. No location
-  permission is requested and none is used.
+What leaves the phone, all of it at city level, and only for the city the user typed:
 
-Everything else is **not collected**: the app list, the phrases, the theme and the counters live
-in the App Group on the device and are never sent anywhere. **Tracking: No.**
-`NSPrivacyTracking` is false and there are no tracking domains.
+| What | To | Through |
+| --- | --- | --- |
+| The text typed into the city search | Apple Maps | MapKit (`MKLocalSearchCompleter`, `MKLocalSearch`) |
+| The chosen city's coordinates, rounded to two decimals (about a kilometre) | Apple Weather | WeatherKit, from the widget and from the Weather screen's preview |
+| A request for the Apple Weather mark and its legal link | Apple Weather | WeatherKit's attribution, then the two mark images from the URLs it names; at most once a week |
+
+There is no location permission, no CoreLocation, no IP lookup and no request from JavaScript. With
+no city chosen, or with weather turned off, nothing is sent at all. Everything else (the app list,
+the phrases, the theme, the counters, the city itself) lives in the App Group on the device.
+**Tracking: No.** `NSPrivacyTracking` is false and there are no tracking domains.
+
+**If you would rather be conservative,** the defensible alternative is one data type, Location >
+**Coarse Location**, used for App Functionality, not linked to the user, not used for tracking. That
+is also the answer to give the day any non-Apple service receives the coordinates. To switch to it,
+put the `NSPrivacyCollectedDataTypeCoarseLocation` entry back in both privacy manifests and change
+the matching test in `release.test.ts`, so the label and the manifests keep agreeing. The privacy
+policy below is true under either answer.
 
 Both privacy manifests (`ios/SimplePhone/PrivacyInfo.xcprivacy` and
-`ios/SimplePhoneWidget/PrivacyInfo.xcprivacy`) declare exactly this, plus the required-reason APIs:
+`ios/SimplePhoneWidget/PrivacyInfo.xcprivacy`) declare exactly this: an empty
+`NSPrivacyCollectedDataTypes`, plus the required-reason APIs:
 
 | API category | Reasons | Why |
 | --- | --- | --- |
@@ -251,7 +279,7 @@ Both privacy manifests (`ios/SimplePhone/PrivacyInfo.xcprivacy` and
 The widget declares only user defaults. The pods' own manifests are bundled too
 (`EXConstants`, `ExpoFileSystem`, `ExpoSystemUI`, `React-Core`, `React-cxxreact`, `React-timing`).
 
-### Privacy policy, a draft to publish
+### Privacy policy, a draft to publish at `https://tsp.unio.dev.br/privacy`
 
 **English**
 
@@ -259,21 +287,19 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 >
 > TSP has no account, no advertising, no analytics and no tracking, and its developer runs no
 > server. Your list of apps, your phrases and your settings are stored on your iPhone, in a space
-> shared only between TSP and its widget, and are never sent anywhere.
+> shared only between TSP and its widget, and are never sent to us or to anyone else.
 >
-> The weather widget needs a city. When you search for one, the name you type is sent to
-> Open-Meteo's geocoding service. The forecast is then requested from Open-Meteo with that city's
-> coordinates, rounded to about a kilometre. The first time you open the Weather screen without a
-> city, TSP asks ipwho.is (or, if it does not answer, geojs.io) which city your network address
-> belongs to, so it can suggest one. TSP never asks for your location and never uses GPS.
+> The weather widget needs a city, and you choose it. TSP never asks for your location and never
+> uses GPS. When you search for a city, the text you type is sent to Apple Maps to find matching
+> places. The forecast is then requested from Apple Weather, through Apple's WeatherKit, with that
+> city's coordinates rounded to about a kilometre. Apple states that location information sent to
+> WeatherKit is used only to provide weather forecasts, is not associated with any personally
+> identifiable information, and is never tracked between requests. Apple's privacy policy applies
+> to those requests: apple.com/legal/privacy.
 >
-> Those services receive your IP address with each request, as every website does, and Open-Meteo
-> states that it records IP addresses and request URLs to monitor use of its API. Their own
-> policies apply: open-meteo.com/en/terms, ipwho.is, geojs.io.
+> With no city chosen, or with the weather widget turned off, no weather request is made at all.
 >
-> Turning the weather widget off stops every one of these requests.
->
-> Questions: [contact address].
+> Questions: TODO_CONTACT_EMAIL.
 >
 > Unio Innovation Ltda, 2026.
 
@@ -283,33 +309,87 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 >
 > O TSP não tem conta, anúncios, métricas de uso nem rastreamento, e o desenvolvedor não mantém
 > servidor algum. A sua lista de apps, as suas frases e as suas configurações ficam no seu iPhone,
-> num espaço compartilhado apenas entre o TSP e o widget dele, e nunca são enviadas a lugar nenhum.
+> num espaço compartilhado apenas entre o TSP e o widget dele, e nunca são enviadas a nós nem a
+> mais ninguém.
 >
-> O widget do tempo precisa de uma cidade. Quando você procura uma, o nome digitado é enviado ao
-> serviço de busca de cidades do Open-Meteo. A previsão é então pedida ao Open-Meteo com as
-> coordenadas dessa cidade, arredondadas a cerca de um quilômetro. Na primeira vez que você abre a
-> tela do Tempo sem cidade definida, o TSP pergunta ao ipwho.is (ou, se ele não responder, ao
-> geojs.io) a cidade do seu endereço de rede, para sugerir uma. O TSP nunca pede a sua localização
-> e nunca usa GPS.
+> O widget do tempo precisa de uma cidade, e quem escolhe é você. O TSP nunca pede a sua
+> localização e nunca usa GPS. Quando você procura uma cidade, o texto digitado é enviado ao Apple
+> Maps para encontrar os lugares correspondentes. A previsão é então pedida ao Apple Weather, pelo
+> WeatherKit da Apple, com as coordenadas dessa cidade arredondadas a cerca de um quilômetro. A
+> Apple declara que a localização enviada ao WeatherKit é usada apenas para fornecer a previsão do
+> tempo, não é associada a nenhuma informação que identifique você e nunca é rastreada entre um
+> pedido e outro. A política de privacidade da Apple vale para esses pedidos:
+> apple.com/br/legal/privacy.
 >
-> Esses serviços recebem o seu endereço IP a cada pedido, como qualquer site, e o Open-Meteo
-> informa que registra endereços IP e URLs dos pedidos para monitorar o uso da API. Valem as
-> políticas deles: open-meteo.com/en/terms, ipwho.is, geojs.io.
+> Sem cidade escolhida, ou com o widget do tempo desligado, nenhum pedido de previsão é feito.
 >
-> Desligar o widget do tempo interrompe todos esses pedidos.
->
-> Dúvidas: [endereço de contato].
+> Dúvidas: TODO_CONTACT_EMAIL.
 >
 > Unio Innovation Ltda, 2026.
+
+### Support page, a draft to publish at `https://tsp.unio.dev.br/support`
+
+**English**
+
+> **TSP: support**
+>
+> TSP turns your home screen into a short list of app names, with a five-day weather strip if you
+> want one.
+>
+> **Adding the widgets.** Open TSP once. Then touch and hold the home screen, tap Edit, then Add
+> Widget, and choose TSP. "TSP - The Simple Phone" is the list, in small, medium or large. "TSP -
+> Weather" is the forecast, in medium.
+>
+> **Choosing your apps.** In TSP, open Apps. Add a row, rename it, reorder it or delete it, or pick
+> one from the catalog of common apps. The widget follows within a moment.
+>
+> **The phrase between taps.** iOS always opens a widget's own app before the app you tapped, so TSP
+> fills that moment with a phrase. Touch the screen to pause it, drag down to keep it, drag sideways
+> to go on. Choose how long it stays, or turn it off, in Phrases.
+>
+> **Weather.** In TSP, open Weather and type your city. The widget says "set your city in TSP" until
+> you do. The forecast comes from Apple Weather. TSP never asks for your location.
+>
+> **A row does nothing.** The app it points at is probably not installed, and TSP says so. Edit the
+> row, or choose the app again from the catalog.
+>
+> **Contact:** TODO_CONTACT_EMAIL. Privacy: tsp.unio.dev.br/privacy.
+
+**Português (Brasil)**
+
+> **TSP: suporte**
+>
+> O TSP transforma a sua tela inicial numa lista curta de nomes de apps, com uma faixa de previsão
+> de cinco dias se você quiser.
+>
+> **Adicionando os widgets.** Abra o TSP uma vez. Depois toque e segure na tela inicial, toque em
+> Editar, depois em Adicionar Widget, e escolha TSP. "TSP - The Simple Phone" é a lista, nos tamanhos
+> pequeno, médio ou grande. "TSP - Clima" é a previsão, no tamanho médio.
+>
+> **Escolhendo os seus apps.** No TSP, abra Apps. Adicione uma linha, renomeie, reordene ou apague,
+> ou escolha uma no catálogo de apps comuns. O widget acompanha em instantes.
+>
+> **A frase entre os toques.** O iOS sempre abre o app do widget antes do app que você tocou, então o
+> TSP preenche esse momento com uma frase. Toque na tela para pausar, arraste para baixo para
+> guardá-la, arraste para o lado para seguir. Escolha quanto tempo ela fica, ou desligue, em Frases.
+>
+> **Clima.** No TSP, abra Clima e digite a sua cidade. O widget mostra "defina sua cidade no TSP" até
+> você escolher. A previsão vem do Apple Weather. O TSP nunca pede a sua localização.
+>
+> **Uma linha não abre nada.** O app para o qual ela aponta provavelmente não está instalado, e o
+> TSP avisa. Edite a linha, ou escolha o app de novo no catálogo.
+>
+> **Contato:** TODO_CONTACT_EMAIL. Privacidade: tsp.unio.dev.br/privacy.
 
 ---
 
 ## Export compliance
 
 `ITSAppUsesNonExemptEncryption` is `false` in the app's Info.plist, so App Store Connect asks
-nothing at upload. That is accurate: the only encryption is HTTPS through Apple's own networking
-(`URLSession`, and `fetch`, which React Native implements on top of it), and `expo-crypto` is used
-only to generate UUIDs. No custom or proprietary cryptography, no encryption of user data.
+nothing at upload. That is accurate: the only encryption is the HTTPS inside Apple's own frameworks
+(WeatherKit, MapKit, and the `URLSession` download of the Apple Weather mark), and `expo-crypto` is
+used only to generate UUIDs. JavaScript makes no request of its own, which a release test pins. No
+custom or proprietary cryptography, no encryption of user data.
 
 ---
 
@@ -352,7 +432,9 @@ To review:
 3. Tap "messages" in the widget first (or its name in the device's language: "mensagens", "mensajes", "メッセージ"): Messages is on every iPhone. iOS always opens a widget's own app before anything else, so TSP appears for a moment, shows a short phrase, and then opens the app the name points to. This is how every widget that launches other apps works; TSP fills that moment with the phrase. Touching the phrase pauses it, dragging down keeps it on screen, dragging sideways continues.
 4. A row whose app is not installed on the review device (WhatsApp or Waze, for example) shows an alert saying so, by design. Music opens too unless it was deleted from the device.
 
-In the app: Apps (add, rename, reorder, delete, or choose from a catalog of common apps), Weather (type a city; data from Open-Meteo, attributed on the first screen), Phrases, Appearance and Language.
+5. Weather needs a city, and nothing chooses one for you: until a city is set, the weather widget says "set your city in TSP". In the app, open Weather, type a city (for example "Cupertino") and tap it in the list. The forecast is Apple Weather, through WeatherKit. The Apple Weather mark and the "Other data sources" link sit under the forecast preview on that screen, and the widget carries the mark under its strip; tapping the widget opens that screen. TSP requests no location permission.
+
+In the app: Apps (add, rename, reorder, delete, or choose from a catalog of common apps), Weather, Phrases, Appearance and Language.
 ```
 
 Leave the sign-in fields empty; there is nothing to sign in to.
@@ -361,33 +443,40 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 
 ## What is left, and only the owner can do it
 
-1. **Settle the weather API terms** (see "Review risks"): ask Open-Meteo whether a free, ad-free
-   app published by a company qualifies for the free API, or budget for its paid API; and read the
-   ipwho.is and geojs.io free-tier terms. Do this before submitting, not after launch.
-2. **Publish the two pages** (support and privacy) and put their URLs in App Store Connect.
-3. **Agreements.** In App Store Connect > Business, confirm the Apple Developer Program License
+1. **Enable the WeatherKit app service on both App IDs.** Certificates, Identifiers & Profiles >
+   Identifiers > `com.guilherme44.tsp` > App Services tab > WeatherKit, and the same for
+   `com.guilherme44.tsp.widget`. Automatic signing ticks the WeatherKit *capability* from the
+   entitlement; the *app service* is a second switch it may not touch. See "Verified" for what the
+   device showed on this branch. Allow up to half an hour after enabling before judging it.
+2. **Choose the contact address** and replace `TODO_CONTACT_EMAIL` in both drafts with it.
+3. **Publish the two pages** (`https://tsp.unio.dev.br/support` and
+   `https://tsp.unio.dev.br/privacy`, drafts above) and put their URLs in App Store Connect.
+4. **Agreements.** In App Store Connect > Business, confirm the Apple Developer Program License
    Agreement is accepted for the Unio account. A free app needs nothing else (no Paid Apps
    agreement, no tax or banking forms).
-4. **Create the app record.** Apps > + > New App: platform iOS, name `TSP: The Simple Phone`,
+5. **Create the app record.** Apps > + > New App: platform iOS, name `TSP: The Simple Phone`,
    primary language English (U.S.), bundle id `com.guilherme44.tsp` (Xcode registered it on the
    first signed build), SKU `tsp-ios`, full access.
-5. **Archive, then upload build 1.0.0 (1).** Archive from the commit you are submitting, at least
+6. **Archive, then upload build 1.0.0 (1).** Archive from the commit you are submitting, at least
    the one named under "Verified" below, with the commands under "Releasing a new version". Do not
    upload an older archive: `/tmp` does not survive a reboot, and an archive from before the last
    native change is not the reviewed source. Then Xcode > Window > Organizer > that archive >
    Distribute App > App Store Connect > Upload. Wait for processing (usually under half an hour).
-6. **TestFlight, internal.** Install the processed build from TestFlight on a phone, place the
+7. **TestFlight, internal.** Install the processed build from TestFlight on a phone, place the
    widget from the NEW app, tap a row. This is the first time the App Store signature meets the App
-   Group on a real device; a development build proved the rest. Also check the relay allowance
+   Group and WeatherKit on a real device; a development build proved the rest. Place the weather
+   widget too and check it draws a strip with the Apple Weather mark under it. Also check the relay allowance
    both ways, which no device has run yet: open
    `simplephonern://open?u=ichat%3A%2F%2F` (Messages opens behind a phrase) and
    `simplephonern://open?u=https%3A%2F%2Fexample.com` (TSP opens, Safari does not), for example
    from a note or with `xcrun devicectl device process launch --payload-url ...`.
-7. **Fill the version page** with everything above: screenshots, promotional text, description,
+8. **Fill the version page** with everything above: screenshots, promotional text, description,
    keywords, URLs, copyright, the build, age rating, App Privacy, review notes. Add the pt-BR
    localization with its own text and screenshots.
-8. **Pricing and Availability**: Free. Untick Mac (Apple silicon) and Apple Vision Pro.
-9. **Submit for review.** Choose manual release if you want to pick the day.
+9. **Pricing and Availability**: Free. Untick Mac (Apple silicon) and Apple Vision Pro.
+10. **Submit for review.** Choose manual release if you want to pick the day.
+11. **Watch the WeatherKit allowance** after launch, in the Apple Developer account. See "Review
+    risks" for the arithmetic.
 
 ### Review risks, honestly
 
@@ -401,14 +490,18 @@ Leave the sign-in fields empty; there is nothing to sign in to.
   names in its rejections, but if a review objects to them, deleting those two catalog entries in
   `src/domain/catalog.ts` is the whole fix. `App-Prefs://` is already gone from everything that
   ships, and a test keeps it out.
-- **The weather API's terms, not App Review's.** Open-Meteo's data is CC BY 4.0 and attributed,
-  but its free API is for non-commercial use only, with "private or non-profit websites or apps
-  that do not have subscriptions or advertising" as its examples, and this build is published by a
-  company. That is an exposure from the day the app ships, not a rejection risk. Either get
-  Open-Meteo's confirmation that a free, ad-free app qualifies, or move to their paid API (the
-  `customer-api.open-meteo.com` host and a key, in `WeatherService.swift`, `geocoding.ts` and
-  `WeatherPreviewCard.tsx`). The IP lookups, `ipwho.is` and `get.geojs.io`, have free-tier terms of
-  their own that were not confirmed; dropping the first-city guess removes both.
+- **Weather attribution.** WeatherKit's terms require the Apple Weather mark and a link to its other
+  data sources wherever its data is shown, and do not say where on a small surface. A 2023 review
+  rejected an app that carried them only on a credits screen and passed it once the mark was on
+  every view with weather data. TSP puts the mark under the widget's strip and under the in-app
+  preview, with the link beside the latter; the widget cannot open a web page, and tapping it opens
+  that screen. If a review still objects, the review notes already point at both.
+- **The WeatherKit allowance, not App Review's.** The membership includes 500,000 calls a month
+  across every user, and unused calls do not roll over. A placed weather widget makes at most one
+  call an hour (`WeatherProvider.refreshInterval`), about 720 a month, so the free tier covers
+  roughly 690 widgets fetching around the clock, fewer once the Weather screen's previews are
+  counted. Past it, Apple bills by tier. If usage grows, a longer refresh interval is the one knob:
+  two hours halves the cost, and the strip's numbers are daily highs except today's.
 - **A refused relay is silent.** A widget row tapped in the seconds after it was edited or deleted,
   while the widget still draws the old one, opens TSP instead of the old target
   (`docs/native-notes.md`, "Who the relay answers"). Rare, and deliberate.

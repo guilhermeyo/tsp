@@ -1,7 +1,8 @@
 # Native notes
 
 Teaching notes for the two native halves of this project: the WidgetKit extension in
-`ios/SimplePhoneWidget/`, and the local Expo module in `modules/launcher-native/`.
+`ios/SimplePhoneWidget/`, and the local Expo module in `modules/launcher-native/`. Part 5 covers what
+both of them do with WeatherKit and Apple Maps.
 
 The audience is someone comfortable with TypeScript who has not written iOS code recently, or an
 agent that needs to change one of these files without breaking the other. The README covers *what
@@ -308,10 +309,10 @@ The old React Native bridge could not do this at all. Every call was asynchronou
 over a serialized queue. JSI is what removed that constraint, and it is the core of the New
 Architecture (mandatory since SDK 55, so it is simply how things work now).
 
-### Why all four functions here are synchronous
+### Why the local functions here are synchronous
 
-`readConfigJSON`, `writeConfigJSON`, `reloadWidget` and `resolvedFontFamily` are all declared with
-`Function`. That is deliberate, and it buys one specific thing.
+`readConfigJSON`, `writeConfigJSON`, `reloadWidget`, `resolvedFontFamily` and the rest of the local
+reads are all declared with `Function`. That is deliberate, and it buys one specific thing.
 
 The original Swift app's `LauncherStore.init` called `ConfigStore.load()` synchronously. By the time
 the first view rendered, the config existed. There was no loading state, because there was no moment
@@ -331,6 +332,12 @@ do: a `UserDefaults` read of a few kilobytes, backed by an in-memory cache that 
 already faulted in. Sub-millisecond. If any of these ever grew to touch the network, decode an
 image, or scan a directory, it would need to become an `AsyncFunction`, and the store would need a
 loading state, and this whole paragraph would stop being true.
+
+That is exactly what happened to the four weather functions, and why they are the module's only
+`AsyncFunction`s: `fetchForecastJSON`, `weatherAttributionJSON`, `searchPlacesJSON` and
+`resolvePlaceJSON` all wait on Apple's servers. They take Swift `async` closures, which Expo runs off
+the JS thread and resolves as Promises. Nothing in the store waits on them: the screen that uses
+them has its own loading state, and the config still loads synchronously on the first frame.
 
 **Rule of thumb:** `Function` for cheap, bounded, local work where synchronicity buys you a simpler
 architecture. `AsyncFunction` for everything else. When in doubt, `AsyncFunction`.
@@ -943,3 +950,116 @@ Two habits the suite depends on:
 - **Prove each case bites.** Run it against the wrong implementation and watch
   it go red. A guard written in two places once left every case green while
   nothing enforced the rule, because each masked the other.
+
+`./scripts/test-weather` is the second suite, built the same way, for the weather widget's pure
+files. See part 5.
+
+---
+
+# Part 5: WeatherKit and Apple Maps
+
+The weather feature talks to two Apple services and nothing else: WeatherKit for the forecast, and
+Apple Maps for city search. Both go through Apple's frameworks, which is why there is no API key in
+this repo, no host in `Info.plist` and no request from JavaScript.
+
+## Two processes, one entitlement each
+
+The widget fetches its strip in its own process, in `WeatherFetcher.swift`, inside `getTimeline`.
+The app fetches only the preview on the Weather screen, through the module's `WeatherForecast.swift`.
+They cannot share that code: the widget is a separate binary and the module is a pod the widget does
+not link, so each has its own fetch, its own ten-second deadline and its own copy of the small
+`firstOf` helper.
+
+Each binary must be signed with `com.apple.developer.weatherkit`, and that is the easy half.
+WeatherKit also checks that the App ID has the **WeatherKit app service** enabled, which is a
+separate switch in Certificates, Identifiers & Profiles (App Services tab), apart from the WeatherKit
+*capability* that automatic signing sets from the entitlement. A build without the service signs,
+installs and runs, and every call fails with an authentication error in the device log
+(`WDSJWTAuthenticatorServiceListener.Errors Code=2`). Apple's developer support names it as the most
+common WeatherKit failure. It is per App ID, so the widget's `com.guilherme44.tsp.widget` needs it as
+well as the app's.
+
+The same signing-tier lesson as the App Group (part 2): the entitlement is decided before the code
+runs, and the failure is silence, not a crash. The widget falls back to its cache, which is correct
+behaviour and also makes the problem invisible from the home screen.
+
+## A deadline that is really a deadline
+
+A widget that hangs is worse than one showing an old forecast: while the provider is blocked, the
+system keeps the archived snapshot on screen with no way to say how old it is. So the fetch races a
+ten-second sleep.
+
+The obvious tool, a task group with `cancelAll()`, does not work for this. A task group waits for
+every child to finish before it returns, cancelled or not, so a WeatherKit call that ignores
+cancellation would hold the "timed out" answer for as long as it hangs. `firstOf` instead resumes a
+continuation from whichever of two unstructured tasks finishes first, guarded by a lock so it
+resumes exactly once, and cancels the loser without waiting for it.
+
+## Which day is today
+
+WeatherKit's daily forecast hands over a `Date` for the midnight that starts each day, and no time
+zone at all. Which midnight is undocumented. The one public report (Apple Developer Forums thread
+781819) says it is the **device's**: a phone in UTC+8 got Tokyo's and New York's days both starting
+at UTC+8 midnights.
+
+The widget needs that zone for three things: the weekday labels, the moment the strip shifts left,
+and whether the current reading still belongs to the first column. So it reads the zone off the
+dates. Any offset that makes the first day start at 00:00 qualifies, which pins it to within a whole
+day: -11h and +13h both put midnight at 11:00 UTC. The device's own offset wins that tie when it is
+one of the two, which is always the case if the report is right; otherwise the candidate nearer the
+place's solar time does. That last rule is wrong only for the few zones across the date line from
+their longitude (Samoa, Tonga, eastern Kiribati), and even there only the labels move: midnight is
+the same instant under both candidates, so the strip shifts at the right moment.
+
+The days are then stored at local **noon**, as before: twelve hours of slack in each direction, so a
+zone mistake anywhere downstream still lands each label on the right day. The cache's shape did not
+change, so a cache an older build wrote still decodes after an update.
+
+## The mark, and where the link can go
+
+WeatherKit's terms require the Apple Weather mark wherever its data is shown, and a link to its other
+data sources. The terms name apps and websites and say nothing about widgets; a 2023 rejection on
+the forums passed once the mark was on every view showing weather data, so the widget carries it.
+
+- **The widget** draws the text form, `"\u{F8FF} Weather"`. U+F8FF is the Apple logo in Apple's
+  system fonts. Text takes the theme's colour on either background and needs no asset. It is drawn
+  with `Text(verbatim:)`, so the build does not extract a trademark into the string catalog.
+- **The link** cannot live on the widget. A widget cannot open a web page, only its own app, so the
+  whole widget opens the Weather screen and the link sits there.
+- **The app** asks `WeatherService.shared.attribution` for the combined mark's light and dark image
+  URLs and the legal page, downloads both images into Application Support, and keeps the metadata in
+  its own standard defaults (not the App Group: that suite's keys have one writer each). It
+  refreshes weekly. Stored paths are file NAMES, never absolute paths, because the app's container
+  moves on every update. Until the first fetch succeeds the screen draws the text form and links
+  Apple's data-source page.
+
+## City search is two calls
+
+`MKLocalSearch` answers "Springfield" with one place, Missouri. It is built to find the best match,
+not to list candidates. `MKLocalSearchCompleter` lists them (Springfield MO, IL, NJ, MA, England),
+but with a title and a subtitle and no coordinates. So the module does what Apple's own apps do:
+the completer fills the list, and only the row the user taps is resolved, with
+`MKLocalSearch.Request(completion:)`, into a place with coordinates.
+
+Three things about that are easy to get wrong:
+
+- **The completer is a delegate, not an async function.** `CitySearch.swift` wraps one completer per
+  search in a continuation, so two searches in flight never share state. Its protocol carries no
+  actor annotation, so the conformance is `@preconcurrency` on a `@MainActor` class.
+- **"Not found" is an answer.** The completer can report `MKError.placemarkNotFound`; that is an
+  empty list ("no city matched"), never "could not reach the search".
+- **Answers arrive out of order.** JS shows the newest query's rows even when an older query
+  finishes after it, so the module keeps the candidates of the last few searches, by id, rather
+  than only the latest.
+
+MapKit takes no locale. Results come in the phone's language, which is usually but not always the
+language chosen inside TSP. `placemark` is deprecated from iOS 26 in favour of `location`, which iOS
+17 lacks; at a 17.0 deployment target the deprecation does not fire.
+
+## No location, on purpose
+
+There is no CoreLocation anywhere. "Use my location" was considered and left out: it is a
+permission prompt in an app whose pitch is that it asks for nothing, a purpose string in four
+languages, a denied state to design, and a reverse-geocoding API that is itself mid-migration
+(`CLGeocoder` deprecated in iOS 26, its MapKit replacement iOS 26 only). Typing a city is one
+search. With no city set, the widget says so and makes no call.
