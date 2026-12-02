@@ -26,7 +26,9 @@ struct WeatherProvider: TimelineProvider {
             snapshot: .sample,
             theme: config.theme,
             language: config.language,
-            unit: config.weather.unit)
+            unit: config.weather.unit,
+            absence: config.weather.absence,
+            isSample: true)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeatherEntry) -> Void) {
@@ -34,9 +36,13 @@ struct WeatherProvider: TimelineProvider {
         // The widget gallery must never show a spinner, an empty box or "set
         // your city": the user is deciding whether to add this thing at all.
         // Outside the gallery, the cache is the honest answer and costs no
-        // network.
-        let snapshot = context.isPreview ? WeatherSnapshot.sample : WeatherStore.load()
-        completion(entry(config: config, snapshot: snapshot, date: Date()))
+        // network, under the same rule `getTimeline` draws by: nothing while
+        // off or cityless, and only a forecast for the chosen city.
+        if context.isPreview {
+            completion(entry(config: config, snapshot: .sample, date: Date(), isSample: true))
+            return
+        }
+        completion(entry(config: config, snapshot: config.weather.drawable(WeatherStore.load()), date: Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherEntry>) -> Void) {
@@ -70,21 +76,29 @@ struct WeatherProvider: TimelineProvider {
 
             if let fetched { WeatherStore.save(fetched) }
 
-            // `?? cached` on every failure: offline, timed out, or WeatherKit
-            // refusing the call. Even when the cache is for the OLD city: a
-            // forecast for the city the user just left is closer to useful
-            // than nothing, and the next refresh replaces it.
-            completion(timeline(config: config, snapshot: fetched ?? cached, now: now))
+            // The cache on every failure: offline, timed out, or WeatherKit
+            // refusing the call. But only a cache for the chosen city, see
+            // `WeatherSettings.drawable`: just after a change of city a failed
+            // fetch says "forecast unavailable" rather than drawing the city
+            // the user left as if it were the new one.
+            completion(timeline(config: config, snapshot: fetched ?? config.weather.drawable(cached), now: now))
         }
     }
 
-    private func entry(config: LauncherConfig, snapshot: WeatherSnapshot?, date: Date) -> WeatherEntry {
+    private func entry(
+        config: LauncherConfig,
+        snapshot: WeatherSnapshot?,
+        date: Date,
+        isSample: Bool = false
+    ) -> WeatherEntry {
         WeatherEntry(
             date: date,
             snapshot: snapshot,
             theme: config.theme,
             language: config.language,
-            unit: config.weather.unit)
+            unit: config.weather.unit,
+            absence: config.weather.absence,
+            isSample: isSample)
     }
 
     /// One entry for now, plus one at the location's next local midnight when

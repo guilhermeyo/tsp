@@ -92,3 +92,35 @@ struct WeatherSettings: Codable, Equatable {
         return (latitude: latitude, longitude: longitude, name: placeName)
     }
 }
+
+/// Why the weather widget draws no strip, which decides what its label says.
+/// Three different situations, and a label that blurred them once told a user
+/// with weather switched off to "set your city".
+enum WeatherAbsence: Equatable {
+    /// Switched off in the app.
+    case off
+    /// On, with no city chosen yet.
+    case noCity
+    /// A city is chosen, and nothing drawable for it has arrived yet.
+    case unavailable
+}
+
+extension WeatherSettings {
+    var absence: WeatherAbsence {
+        if !enabled { return .off }
+        return place == nil ? .noCity : .unavailable
+    }
+
+    /// The cached forecast the widget may draw under these settings, or nil.
+    ///
+    /// Only a forecast for the chosen place. The strip never prints a city
+    /// name, so a cache for the city the user just left would be read as the
+    /// new one's week, for as long as fetching keeps failing. Better to say
+    /// the forecast is unavailable. Off, or no city, draws nothing at all.
+    func drawable(_ cached: WeatherSnapshot?) -> WeatherSnapshot? {
+        guard let place, let cached,
+              cached.covers(latitude: place.latitude, longitude: place.longitude)
+        else { return nil }
+        return cached
+    }
+}

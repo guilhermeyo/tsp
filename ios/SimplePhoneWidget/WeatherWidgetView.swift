@@ -50,7 +50,9 @@ struct WeatherWidgetView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            attribution
+            if !entry.isSample {
+                attribution
+            }
         }
         // `contentMarginsDisabled()` means the system adds none, so these are
         // the widget's only margins. Less at the bottom, where the mark sits.
@@ -147,7 +149,7 @@ struct WeatherWidgetView: View {
         // Not `LauncherRowLabel`: that type is the launcher's row, sized from
         // `theme.widgetPointSize`, and borrowing it here would tie two
         // unrelated layouts together.
-        Text(Self.emptyMessage(language: entry.language))
+        Text(Self.emptyMessage(language: entry.language, absence: entry.absence))
             .font(theme.font.font(size: 15))
             .foregroundStyle(theme.textColor.opacity(0.55))
             .multilineTextAlignment(.center)
@@ -215,17 +217,38 @@ struct WeatherWidgetView: View {
     /// `language` from. Taking the first two characters is blind to the
     /// separator, so both spellings land on the same case.
     ///
-    /// These four strings are hardcoded Swift while every other string in the
+    /// These strings are hardcoded Swift while every other string in the
     /// product moved to a shared catalog, and that is not an oversight: a
     /// widget extension's `Bundle.main` is the .appex, so this process cannot
     /// see the app bundle's quotes.json and has nothing to share. "TSP" is the
     /// brand and is the same in all four.
-    private static func emptyMessage(language: String) -> String {
-        switch language.lowercased().prefix(2) {
-        case "pt": return "defina sua cidade no TSP"
-        case "es": return "define tu ciudad en TSP"
-        case "ja": return "TSPで都市を設定"
-        default: return "set your city in TSP"
+    ///
+    /// One label per `WeatherAbsence`: off, no city, and a city with no
+    /// forecast yet are three different things to do about it.
+    private static func emptyMessage(language: String, absence: WeatherAbsence) -> String {
+        let code = language.lowercased().prefix(2)
+        switch absence {
+        case .off:
+            switch code {
+            case "pt": return "clima desligado no TSP"
+            case "es": return "clima desactivado en TSP"
+            case "ja": return "TSPで天気はオフ"
+            default: return "weather is off in TSP"
+            }
+        case .noCity:
+            switch code {
+            case "pt": return "defina sua cidade no TSP"
+            case "es": return "define tu ciudad en TSP"
+            case "ja": return "TSPで都市を設定"
+            default: return "set your city in TSP"
+            }
+        case .unavailable:
+            switch code {
+            case "pt": return "previsão indisponível"
+            case "es": return "pronóstico no disponible"
+            case "ja": return "予報を取得できません"
+            default: return "forecast unavailable"
+            }
         }
     }
 }
