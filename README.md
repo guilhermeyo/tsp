@@ -219,9 +219,11 @@ Three rules keep it useful:
 
 ## Roadmap
 
-- **App Store submission.** The build is ready and archives for App Store Connect. What remains is
-  account work: the app record, two web pages, screenshots and the upload. `docs/app-store.md` has
-  the metadata in English and Portuguese, the privacy answers and every step.
+- **App Store submission.** The build is ready, archives for App Store Connect, and fetches its
+  weather from WeatherKit on a real iPhone. What remains is account work: publishing the site
+  (https://tsp.unio.dev.br, with `/support/`, `/privacy/` and `/terms/`, from `risecode/tsp-site`),
+  the app record and the upload. `docs/app-store.md` has the metadata in English and Portuguese, the
+  privacy answers, the screenshots and every step.
 - **Phrase surface as a place for a sponsor slot.** The hop already holds your attention for a
   second; if this ever carries advertising, that is where it goes, and a paid tier removes it. Not
   built, not decided, written down so the intent is public.

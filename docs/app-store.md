@@ -202,15 +202,24 @@ Expected rating: **4+**.
 
 ### URLs
 
-| | Needed | Proposal |
-| --- | --- | --- |
-| Support URL | **Required** | `https://tsp.unio.dev.br/support` |
-| Privacy Policy URL | **Required** (every app) | `https://tsp.unio.dev.br/privacy` |
-| Marketing URL | Optional | `https://tsp.unio.dev.br` |
+| | Needed | en-US | pt-BR |
+| --- | --- | --- | --- |
+| Support URL | **Required** | `https://tsp.unio.dev.br/support/` | `https://tsp.unio.dev.br/pt-br/support/` |
+| Privacy Policy URL | **Required** (every app) | `https://tsp.unio.dev.br/privacy/` | `https://tsp.unio.dev.br/pt-br/privacy/` |
+| Marketing URL | Optional | `https://tsp.unio.dev.br/` | `https://tsp.unio.dev.br/pt-br/` |
+| Terms of use | Not a field | `https://tsp.unio.dev.br/terms/` | `https://tsp.unio.dev.br/pt-br/terms/` |
 
-The site does not exist yet. Drafts of both pages are below, in English and Portuguese, under "App
-Privacy" and "Support page". Both carry `TODO_CONTACT_EMAIL` where the contact address goes: pick
-the address before publishing, and put the same one in App Store Connect's review contact.
+Both URLs are per localization in App Store Connect, so the pt-BR localization gets the `/pt-br/`
+pages. The site also has Spanish under `/es-es/`, for when an es-ES localization is added. The
+terms page is linked from the site; App Store Connect has no field for it, and the app keeps
+Apple's standard licence agreement unless a custom one is entered under App Information.
+
+- **Contact address:** `contato@unio.dev.br`, also the address for App Review's contact.
+- **Publisher:** Unio Innovation Ltda, CNPJ 59.984.493/0001-94, `https://unio.dev.br`.
+- **The site** is Zola, in the `risecode/tsp-site` repository (`tsp-site/` in the lifestyle
+  workspace). Its `config.toml` holds the contact address, the CNPJ and the App Store link, and its
+  privacy and support pages are the published versions of the drafts below, which stay here as the
+  record of what the app does. If the two ever disagree, the code decides and both get fixed.
 
 ### Content rights
 
@@ -280,7 +289,7 @@ Both privacy manifests (`ios/SimplePhone/PrivacyInfo.xcprivacy` and
 The widget declares only user defaults. The pods' own manifests are bundled too
 (`EXConstants`, `ExpoFileSystem`, `ExpoSystemUI`, `React-Core`, `React-cxxreact`, `React-timing`).
 
-### Privacy policy, a draft to publish at `https://tsp.unio.dev.br/privacy`
+### Privacy policy, the draft behind `https://tsp.unio.dev.br/privacy/`
 
 **English**
 
@@ -301,9 +310,9 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > No weather request is made before you choose a city, and none at all while the weather widget is
 > turned off.
 >
-> Questions: TODO_CONTACT_EMAIL.
+> Questions: contato@unio.dev.br.
 >
-> Unio Innovation Ltda, 2026.
+> Unio Innovation Ltda (CNPJ 59.984.493/0001-94), 2026.
 
 **Português (Brasil)**
 
@@ -326,11 +335,11 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > Nenhum pedido de previsão é feito antes de você escolher uma cidade, e nenhum enquanto o widget
 > do tempo estiver desligado.
 >
-> Dúvidas: TODO_CONTACT_EMAIL.
+> Dúvidas: contato@unio.dev.br.
 >
-> Unio Innovation Ltda, 2026.
+> Unio Innovation Ltda (CNPJ 59.984.493/0001-94), 2026.
 
-### Support page, a draft to publish at `https://tsp.unio.dev.br/support`
+### Support page, the draft behind `https://tsp.unio.dev.br/support/`
 
 **English**
 
@@ -358,7 +367,7 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > **A row does nothing.** The app it points at is probably not installed, and TSP says so. Edit the
 > row, or choose the app again from the catalog.
 >
-> **Contact:** TODO_CONTACT_EMAIL. Privacy: tsp.unio.dev.br/privacy.
+> **Contact:** contato@unio.dev.br. Privacy: tsp.unio.dev.br/privacy/.
 
 **Português (Brasil)**
 
@@ -386,7 +395,7 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > **Uma linha não abre nada.** O app para o qual ela aponta provavelmente não está instalado, e o
 > TSP avisa. Edite a linha, ou escolha o app de novo no catálogo.
 >
-> **Contato:** TODO_CONTACT_EMAIL. Privacidade: tsp.unio.dev.br/privacy.
+> **Contato:** contato@unio.dev.br. Privacidade: tsp.unio.dev.br/pt-br/privacy/.
 
 ---
 
@@ -416,6 +425,14 @@ In order, because the first two are all most people see:
 5. **Weather**: the forecast preview and the city search.
 6. **Appearance**: the preview in light, with another typeface.
 7. **Language**: the four endonyms.
+
+**A first set exists**, captured on 2026-12-02 from the Release build in an iPhone 17 Pro Max
+simulator (iOS 27.2) driven by XCUITest, with live WeatherKit data for São Paulo: the seven above
+plus the hub, in English and in Portuguese, at 1320 x 2868, RGB, no alpha. They were left in
+`/tmp/tsp-screens/appstore/` (with web-sized copies and a README beside them), which does not
+survive a reboot; `docs/screenshots/` keeps the English ones at README size. The widgets were
+placed through SpringBoard by the same UI test: long-press, Edit, Add Widget, search "TSP", page to
+the size, Add Widget.
 
 The home screen and the cover can only be captured on a device or a simulator with the widget
 placed: `xcrun simctl io booted screenshot home.png` on an iPhone 17 Pro Max simulator gives the 6.9"
@@ -450,14 +467,15 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 
 ## What is left, and only the owner can do it
 
-1. **Enable the WeatherKit app service on both App IDs.** Certificates, Identifiers & Profiles >
-   Identifiers > `com.guilherme44.tsp` > App Services tab > WeatherKit, and the same for
-   `com.guilherme44.tsp.widget`. Automatic signing ticks the WeatherKit *capability* from the
-   entitlement; the *app service* is a second switch it may not touch. See "Verified" for what the
-   device showed on this branch. Allow up to half an hour after enabling before judging it.
-2. **Choose the contact address** and replace `TODO_CONTACT_EMAIL` in both drafts with it.
-3. **Publish the two pages** (`https://tsp.unio.dev.br/support` and
-   `https://tsp.unio.dev.br/privacy`, drafts above) and put their URLs in App Store Connect.
+1. ~~Enable the WeatherKit app service on both App IDs.~~ Done on 2026-12-02 around 21:00 UTC, in
+   Certificates, Identifiers & Profiles > Identifiers > App Services tab > WeatherKit, for
+   `com.guilherme44.tsp` and `com.guilherme44.tsp.widget`. Automatic signing ticks the WeatherKit
+   *capability* from the entitlement; the *app service* is a second switch it does not touch. A new
+   App ID that calls WeatherKit needs the same. See "Verified".
+2. ~~Choose the contact address.~~ `contato@unio.dev.br`, in the drafts and the site.
+3. **Publish the site** (`risecode/tsp-site`) at `https://tsp.unio.dev.br`, check that `/support/`,
+   `/privacy/` and `/terms/` (and the `/pt-br/` ones) answer, and put the URLs above in App Store
+   Connect. On 2026-12-02 the domain did not answer yet.
 4. **Agreements.** In App Store Connect > Business, confirm the Apple Developer Program License
    Agreement is accepted for the Unio account. A free app needs nothing else (no Paid Apps
    agreement, no tax or banking forms).
@@ -530,18 +548,15 @@ clean tree. Commits after it change only documentation.
   `codesign --verify --deep --strict`, carry "iOS Team Store Provisioning Profile"s, and have
   `com.apple.developer.weatherkit` true, `group.com.guilherme44.tsp`, and `get-task-allow` false.
   Nothing was uploaded. `/tmp` does not survive a reboot: archive again before uploading.
-- **Device** (iPhone 17 Pro, development signing, Release): installed beside the old
-  `simple-phone-rn` app, App Group data intact (5 apps, pt-BR, city set). Automatic signing enabled
-  the WeatherKit capability on both App IDs; both development profiles (created 19:13 UTC) carry the
-  entitlement. The Weather screen shows the Apple Weather mark (Apple's pt-BR image reads "Tempo")
-  and the "Other data sources" link, and the attribution call cached
-  `https://weatherkit.apple.com/legal-attribution.html`. **The forecast itself was refused**: the
-  device log shows `WDSJWTAuthenticatorServiceListener.Errors Code=2`, HTTP 401, "the WeatherKit App
-  Service is not enabled for this app's App ID", first at 19:26 UTC and again at 20:30 UTC with the
-  build from `f4e621c`. That is owner step 1 above, on both App IDs, and until it is done the
-  preview offers "Change city".
-- **The old development app shares the cache.** `com.guilherme44.simple-phone-rn` is signed by the
-  same team and opens the same App Group, so its widget still fetches from Open-Meteo and writes
-  `weather_cache` (five days at a time; WeatherKit gives about ten). While both are installed, the
-  new widget may draw those writes. Removing the old app, after exporting its data, ends that; it
-  was left installed on purpose.
+- **Device** (iPhone 17 Pro, development signing, Release, the build from `f4e621c`): App Group
+  data intact (5 apps, pt-BR, city set). Both development profiles carry the WeatherKit
+  entitlement. Until the WeatherKit app service was enabled, every call was refused with
+  `WDSJWTAuthenticatorServiceListener.Errors Code=2`, HTTP 401 (19:26 to 20:48 UTC). After it was
+  enabled, around 21:00 UTC, **WeatherKit answered both processes**: the app logged
+  `[weather] WeatherKit forecast: 10 days` from 21:04 UTC on every check, and the widget wrote
+  `weather_cache` at 21:10:30 UTC with ten days, the day boundaries read as UTC-3, and today's
+  current reading. The Weather screen shows the Apple Weather mark (Apple's pt-BR image reads
+  "Tempo") and the "Other data sources" link to
+  `https://weatherkit.apple.com/legal-attribution.html`. The old `simple-phone-rn` development app,
+  which shared the App Group and kept writing Open-Meteo forecasts into it, has been removed from
+  the phone by its owner.
