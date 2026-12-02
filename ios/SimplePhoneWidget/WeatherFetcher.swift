@@ -65,6 +65,9 @@ enum WeatherFetcher {
             deviceTimeZone: .current)
         else { throw Failure.emptyForecast }
 
+        // The success line beside the failure one, so a device log answers
+        // "does WeatherKit work here" without a screenshot. A count, no place.
+        log.notice("WeatherKit forecast: \(snapshot.days.count, privacy: .public) days")
         return snapshot
     }
 

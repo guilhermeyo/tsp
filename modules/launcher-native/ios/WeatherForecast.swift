@@ -57,6 +57,8 @@ enum WeatherForecast {
           lowC: low)
       }
       let now = current.temperature.converted(to: .celsius).value
+      // The success line beside the failure one. A count, no place.
+      log.notice("WeatherKit forecast: \(days.count, privacy: .public) days")
       return jsonString(Payload(
         currentC: now.isFinite ? now : nil,
         currentCondition: current.condition.rawValue,
