@@ -10,7 +10,7 @@
 
 import type { SymbolViewProps } from 'expo-symbols';
 
-import type { TemperatureUnit } from './types';
+import type { TemperatureUnit, Weather } from './types';
 
 /**
  * Every condition WeatherKit reports, as `WeatherCondition.rawValue` spells it
@@ -130,6 +130,18 @@ export const SYMBOLS: Record<WeatherBucket, SymbolViewProps['name']> = {
   thunderstorm: 'cloud.bolt.rain',
   thunderstormHail: 'cloud.hail',
 };
+
+/**
+ * What the in-app preview asks WeatherKit about, or null for nothing. The
+ * place alone: unit and language are applied to an answer already in hand.
+ * Weather switched off asks nothing, as the widget asks nothing then, and the
+ * privacy answer in docs/app-store.md depends on it.
+ */
+export function previewRequest(weather: Weather): { key: string; latitude: number; longitude: number } | null {
+  const { enabled, latitude, longitude } = weather;
+  if (!enabled || latitude === null || longitude === null) return null;
+  return { key: `${latitude},${longitude}`, latitude, longitude };
+}
 
 /** Anything WeatherKit adds later is cloudy, which claims nothing. */
 export function bucketFor(condition: string): WeatherBucket {

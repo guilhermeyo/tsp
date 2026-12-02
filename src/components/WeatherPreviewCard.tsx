@@ -1,8 +1,15 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { columnCelsius, displayTemperature, parseForecast, SYMBOLS, type Forecast } from '@/domain/forecast';
+import {
+  columnCelsius,
+  displayTemperature,
+  parseForecast,
+  previewRequest,
+  SYMBOLS,
+  type Forecast,
+} from '@/domain/forecast';
 import type { AppLanguage, Theme, Weather } from '@/domain/types';
 import { useStrings } from '@/i18n/useStrings';
 import { fontFamilyFor } from '@/theme/fonts';
@@ -25,6 +32,7 @@ import { LauncherNative } from '../../modules/launcher-native';
  */
 
 type State =
+  | { status: 'off' }
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'ok'; forecast: Forecast }
@@ -60,13 +68,19 @@ export function WeatherPreviewCard({
   weather,
   theme,
   language,
+  onChooseCity,
 }: {
   weather: Weather;
   theme: Theme;
   language: AppLanguage;
+  /**
+   * Offered under the empty card and under a failed one, so neither is a
+   * dead end: whatever went wrong, picking a city is one tap away.
+   */
+  onChooseCity: () => void;
 }) {
   const s = useStrings();
-  const { latitude, longitude, unit } = weather;
+  const { enabled, unit } = weather;
 
   /**
    * What a finished request answered, and which request that was. The state
@@ -79,8 +93,13 @@ export function WeatherPreviewCard({
    * The request is the place alone. The unit and the language are applied to
    * an answer already in hand, as the widget applies them, so switching
    * either costs no WeatherKit call.
+   *
+   * Switched off means off here too: see `previewRequest`.
    */
-  const request = latitude === null || longitude === null ? null : `${latitude},${longitude}`;
+  const target = previewRequest(weather);
+  const request = target?.key ?? null;
+  const latitude = target?.latitude ?? null;
+  const longitude = target?.longitude ?? null;
   const [answer, setAnswer] = useState<{ request: string; state: State } | null>(null);
 
   useEffect(() => {
@@ -107,8 +126,9 @@ export function WeatherPreviewCard({
     };
   }, [request, latitude, longitude]);
 
-  const state: State =
-    request === null
+  const state: State = !enabled
+    ? { status: 'off' }
+    : request === null
       ? { status: 'idle' }
       : answer?.request === request
         ? answer.state
@@ -149,13 +169,24 @@ export function WeatherPreviewCard({
           ))}
         </View>
       ) : (
-        <Text style={[styles.message, { color: dim, fontFamily: family }]}>
-          {state.status === 'failed'
-            ? s.weatherPreviewFailed
-            : state.status === 'loading'
-              ? s.commonLoading
-              : s.weatherPreviewIdle}
-        </Text>
+        <View style={styles.empty}>
+          <Text style={[styles.message, { color: dim, fontFamily: family }]}>
+            {state.status === 'failed'
+              ? s.weatherPreviewFailed
+              : state.status === 'loading'
+                ? s.commonLoading
+                : state.status === 'off'
+                  ? s.weatherPreviewOff
+                  : s.weatherPreviewIdle}
+          </Text>
+          {(state.status === 'idle' || state.status === 'failed') && (
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={onChooseCity}>
+              <Text style={[styles.action, { color, fontFamily: family }]}>
+                {state.status === 'idle' ? s.weatherChooseCity : s.weatherChangeCity}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       )}
     </View>
   );
@@ -191,9 +222,18 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
   },
+  empty: {
+    alignItems: 'center',
+    gap: 10,
+  },
   message: {
     fontSize: 14,
     textAlign: 'center',
     paddingHorizontal: 16,
+  },
+  action: {
+    fontSize: 14,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
 });

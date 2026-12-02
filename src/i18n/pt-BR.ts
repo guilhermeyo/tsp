@@ -60,6 +60,9 @@ export const ptBR: Strings = {
     'Trocar a unidade redesenha o widget com o que ele já baixou. Não custa rede.',
   weatherPreviewFailed: 'Não foi possível carregar a previsão',
   weatherPreviewIdle: 'Escolha uma cidade para ver a previsão',
+  weatherPreviewOff: 'O widget do clima está desligado',
+  weatherChooseCity: 'Escolher cidade',
+  weatherChangeCity: 'Trocar cidade',
 
   phrasesEnable: 'Mostrar uma frase',
   phrasesSectionDuration: 'Quanto tempo ela fica',

@@ -76,6 +76,13 @@ export default function WeatherScreen() {
   const tertiaryLabel = theme.isDark ? 'rgba(235, 235, 245, 0.3)' : 'rgba(60, 60, 67, 0.3)';
 
   const [query, setQuery] = useState('');
+  /**
+   * Every way into choosing a city lands here: the city row, and the action
+   * under an empty or failed preview. Focusing the field raises the keyboard
+   * and the scroll view brings the field above it.
+   */
+  const searchField = useRef<TextInput>(null);
+  const focusSearch = (): void => searchField.current?.focus();
 
   /**
    * The row being turned into coordinates, or the one that could not be. A
@@ -132,9 +139,9 @@ export default function WeatherScreen() {
         ? answer.search
         : { status: 'searching' };
 
-  // Only once there is a city: before that no Apple data is on screen, and
-  // nothing but the search text should leave the phone.
-  const hasCity = weather.latitude !== null;
+  // Only with weather on and a city set: otherwise no Apple data is on
+  // screen, and nothing but the search text should leave the phone.
+  const hasCity = weather.enabled && weather.latitude !== null;
   useEffect(() => {
     if (!hasCity) return;
     let cancelled = false;
@@ -206,7 +213,12 @@ export default function WeatherScreen() {
           home screen to find out.
         */}
         <View style={styles.previewRow}>
-          <WeatherPreviewCard weather={weather} theme={theme} language={language} />
+          <WeatherPreviewCard
+            weather={weather}
+            theme={theme}
+            language={language}
+            onChooseCity={focusSearch}
+          />
 
           {/*
             Under the card, because the card is where WeatherKit's data is
@@ -260,19 +272,38 @@ export default function WeatherScreen() {
 
         <Text style={[styles.sectionHeader, { color: secondaryLabel }]}>{s.weatherSectionCity}</Text>
 
+        {/*
+          A row that looks like it does something, because it does: the city is
+          chosen by searching, and this is the first place anyone taps to change
+          it. The hint names the action for VoiceOver.
+        */}
         <View style={[styles.card, { backgroundColor: colors.card }]}>
-          <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={weather.placeName === '' ? s.weatherChooseCity : s.weatherChangeCity}
+            style={styles.row}
+            onPress={focusSearch}
+          >
             <Text style={[styles.rowLabel, { color: colors.text }]}>{s.weatherForecastFor}</Text>
-            <Text
-              style={[
-                styles.value,
-                { color: weather.placeName === '' ? tertiaryLabel : secondaryLabel },
-              ]}
-              numberOfLines={1}
-            >
-              {weather.placeName === '' ? s.weatherNoCityYet : weather.placeName}
-            </Text>
-          </View>
+            <View style={styles.cityValue}>
+              <Text
+                style={[
+                  styles.value,
+                  { color: weather.placeName === '' ? tertiaryLabel : secondaryLabel },
+                ]}
+                numberOfLines={1}
+              >
+                {weather.placeName === '' ? s.weatherNoCityYet : weather.placeName}
+              </Text>
+              <SymbolView
+                name="magnifyingglass"
+                size={15}
+                weight="semibold"
+                tintColor={tertiaryLabel}
+                style={styles.searchGlyph}
+              />
+            </View>
+          </Pressable>
         </View>
 
         <Text style={[styles.sectionHeader, { color: secondaryLabel }]}>
@@ -282,6 +313,7 @@ export default function WeatherScreen() {
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.row}>
             <TextInput
+              ref={searchField}
               value={query}
               onChangeText={edit}
               placeholder={s.weatherSearchHint}
@@ -483,6 +515,16 @@ const styles = StyleSheet.create({
   },
   chevron: {
     width: 10,
+    height: 16,
+  },
+  cityValue: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: 8,
+  },
+  searchGlyph: {
+    width: 16,
     height: 16,
   },
   separator: {

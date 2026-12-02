@@ -65,6 +65,9 @@ export const ja: Strings = {
     '単位を切り替えると、取得済みのデータでウィジェットを描き直します。通信は発生しません。',
   weatherPreviewFailed: '予報を読み込めませんでした',
   weatherPreviewIdle: '都市を選ぶと予報が表示されます',
+  weatherPreviewOff: '天気ウィジェットはオフです',
+  weatherChooseCity: '都市を選ぶ',
+  weatherChangeCity: '都市を変更',
 
   phrasesEnable: 'フレーズを表示',
   phrasesSectionDuration: '表示し続ける時間',

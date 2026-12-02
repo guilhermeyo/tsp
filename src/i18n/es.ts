@@ -58,6 +58,9 @@ export const es: Strings = {
     'Cambiar de unidad redibuja el widget con lo que ya descargó. No consume red.',
   weatherPreviewFailed: 'No se pudo cargar el pronóstico',
   weatherPreviewIdle: 'Elige una ciudad para ver el pronóstico',
+  weatherPreviewOff: 'El widget del clima está desactivado',
+  weatherChooseCity: 'Elegir ciudad',
+  weatherChangeCity: 'Cambiar ciudad',
 
   phrasesEnable: 'Mostrar una frase',
   phrasesSectionDuration: 'Cuánto tiempo se queda',

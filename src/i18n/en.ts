@@ -92,6 +92,12 @@ export const en = {
     'Switching units redraws the widget from what it already fetched. It costs no network.',
   weatherPreviewFailed: 'Could not load the forecast',
   weatherPreviewIdle: 'Choose a city to see the forecast',
+  /** Weather is switched off, so nothing is fetched and nothing is shown. */
+  weatherPreviewOff: 'The weather widget is off',
+  /** The action under the empty preview. It moves to the search field. */
+  weatherChooseCity: 'Choose a city',
+  /** The action under a preview that failed, and the city row's own action. */
+  weatherChangeCity: 'Change city',
 
   // Phrases.
   phrasesEnable: 'Show a phrase',

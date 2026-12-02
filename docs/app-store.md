@@ -254,9 +254,8 @@ What leaves the phone, all of it at city level, and only for the city the user t
 | A request for the Apple Weather mark and its legal link | Apple Weather | WeatherKit's attribution, then the two mark images from the URLs it names; at most once a week |
 
 There is no location permission, no CoreLocation, no IP lookup and no request from JavaScript.
-Until a city is chosen, nothing leaves the phone but the text typed into the search. With the
-weather widget turned off, the widget makes no request; the app still asks for the preview while
-its Weather screen is open. Everything else (the app list, the phrases, the theme, the counters,
+Until a city is chosen, nothing leaves the phone but the text typed into the search. With weather
+turned off, neither the widget nor the Weather screen asks WeatherKit for anything. Everything else (the app list, the phrases, the theme, the counters,
 the city itself) lives in the App Group on the device.
 **Tracking: No.** `NSPrivacyTracking` is false and there are no tracking domains.
 
@@ -299,8 +298,8 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > identifiable information, and is never tracked between requests. Apple's privacy policy applies
 > to those requests: apple.com/legal/privacy.
 >
-> No weather request is made before you choose a city. With the weather widget turned off, the
-> widget makes none; TSP only asks for the forecast while you have its Weather screen open.
+> No weather request is made before you choose a city, and none at all while the weather widget is
+> turned off.
 >
 > Questions: TODO_CONTACT_EMAIL.
 >
@@ -324,9 +323,8 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > pedido e outro. A política de privacidade da Apple vale para esses pedidos:
 > apple.com/br/legal/privacy.
 >
-> Nenhum pedido de previsão é feito antes de você escolher uma cidade. Com o widget do tempo
-> desligado, o widget não faz nenhum; o TSP só pede a previsão enquanto você está com a tela
-> Clima aberta.
+> Nenhum pedido de previsão é feito antes de você escolher uma cidade, e nenhum enquanto o widget
+> do tempo estiver desligado.
 >
 > Dúvidas: TODO_CONTACT_EMAIL.
 >
@@ -352,8 +350,10 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > fills that moment with a phrase. Touch the screen to pause it, drag down to keep it, drag sideways
 > to go on. Choose how long it stays, or turn it off, in Phrases.
 >
-> **Weather.** In TSP, open Weather and type your city. The widget says "set your city in TSP" until
-> you do. The forecast comes from Apple Weather. TSP never asks for your location.
+> **Weather.** In TSP, open Weather and type your city in the search field, then tap it in the list.
+> To change it later, tap the city or "Change city" and search again. The widget says "set your
+> city in TSP" until you choose one. The forecast comes from Apple Weather. TSP never asks for your
+> location and never guesses it.
 >
 > **A row does nothing.** The app it points at is probably not installed, and TSP says so. Edit the
 > row, or choose the app again from the catalog.
@@ -378,8 +378,10 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > TSP preenche esse momento com uma frase. Toque na tela para pausar, arraste para baixo para
 > guardá-la, arraste para o lado para seguir. Escolha quanto tempo ela fica, ou desligue, em Frases.
 >
-> **Clima.** No TSP, abra Clima e digite a sua cidade. O widget mostra "defina sua cidade no TSP" até
-> você escolher. A previsão vem do Apple Weather. O TSP nunca pede a sua localização.
+> **Clima.** No TSP, abra Clima, digite a sua cidade no campo de busca e toque nela na lista. Para
+> trocar depois, toque na cidade ou em "Trocar cidade" e busque de novo. O widget mostra "defina sua
+> cidade no TSP" até você escolher uma. A previsão vem do Apple Weather. O TSP nunca pede a sua
+> localização e nunca tenta adivinhá-la.
 >
 > **Uma linha não abre nada.** O app para o qual ela aponta provavelmente não está instalado, e o
 > TSP avisa. Edite a linha, ou escolha o app de novo no catálogo.

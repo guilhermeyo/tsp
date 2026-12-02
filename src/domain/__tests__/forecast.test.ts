@@ -6,6 +6,7 @@ import {
   columnCelsius,
   displayTemperature,
   parseForecast,
+  previewRequest,
   SYMBOLS,
   WEATHERKIT_BUCKETS,
   WEATHERKIT_CONDITIONS,
@@ -177,5 +178,26 @@ describe('columnCelsius', () => {
 
   it('falls back to the high when there is no current reading', () => {
     expect(columnCelsius({ ...forecast, currentC: null }, 0)).toBe(27);
+  });
+});
+
+describe('previewRequest', () => {
+  const joinville = { enabled: true, latitude: -26.3, longitude: -48.85, placeName: 'Joinville', unit: 'celsius' } as const;
+
+  it('asks about the chosen place', () => {
+    expect(previewRequest(joinville)).toEqual({ key: '-26.3,-48.85', latitude: -26.3, longitude: -48.85 });
+  });
+
+  /** The privacy answer says so: weather off sends WeatherKit nothing. */
+  it('asks nothing while weather is off', () => {
+    expect(previewRequest({ ...joinville, enabled: false })).toBeNull();
+  });
+
+  it('asks nothing before a city is chosen', () => {
+    expect(previewRequest({ ...joinville, latitude: null, longitude: null, placeName: '' })).toBeNull();
+  });
+
+  it('does not ask again for a change of unit', () => {
+    expect(previewRequest({ ...joinville, unit: 'fahrenheit' })?.key).toBe(previewRequest(joinville)?.key);
   });
 });
