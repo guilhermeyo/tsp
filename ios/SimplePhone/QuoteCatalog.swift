@@ -13,7 +13,7 @@ import Foundation
 enum QuoteCatalog {
   /// A literal and not `AppGroup.id`, which lives in the widget target. Kept
   /// equal to it by src/store/__tests__/appGroup.test.ts.
-  private static let appGroupId = "group.com.guilherme44.tsp"
+  private static let appGroupId = "group.br.dev.unio.tsp"
   private static let configKey = "launcher_config"
 
   /// A SECOND key in the same suite, and this file is its only writer.

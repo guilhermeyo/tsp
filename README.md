@@ -203,7 +203,7 @@ here is a pure function, and the coverage concentrates on the places where being
 | a widget link, encoded by the widget and decided by the app (native) | a widget tap that opens nothing, or the wrong thing |
 | quote stats parsing | a settings screen that crashes on a stale blob |
 | the App Group id and its keys, every copy | a widget frozen on the defaults, or counters stuck at zero, while the app looks fine |
-| the release config: bundle ids, versions, signing, entitlements, privacy manifests, no retired hosts | an upload refused, or a review question, weeks later |
+| the release config: bundle ids, versions, signing, entitlements, privacy manifests, no retired hosts or ids | an upload refused, or a review question, weeks later |
 | the Swift twins of TypeScript data, WeatherKit's conditions included | a widget that disagrees with the preview drawn of it |
 | the forecast, the day boundaries and the cache (native) | a strip that names yesterday, or blanks after an update |
 
@@ -451,7 +451,7 @@ tidying up a `catch` block.
 ## The App Group story
 
 ```
-App Group id:      group.com.guilherme44.tsp
+App Group id:      group.br.dev.unio.tsp
 UserDefaults key:  launcher_config
 Value:             one JSON string (UTF-8)
 Signing team:      Unio Innovation Ltda (QLS3CMFZ92)
@@ -463,50 +463,48 @@ between the app and the widget. There is no IPC, no notification, no shared memo
 JSON, calls `WidgetCenter.reloadAllTimelines()`, and the extension reads that JSON the next time the
 system wakes it.
 
-### Why the id changed
+### The ids, and how they got here
 
-Until November 2026 the group was `group.com.guilherme44.simple-phone`, the old Swift app's, kept on
-purpose so that a phone carrying that app's data would keep it. That worked because both apps were
-signed by the same free personal team, `2L3TMGME4A`.
+Every id is under `br.dev.unio`, the publisher's domain (`unio.dev.br`) reversed: the app is
+`br.dev.unio.tsp`, the widget `br.dev.unio.tsp.widget`, the group `group.br.dev.unio.tsp`. Everything
+before them was development-only, and nothing was ever published under any of it:
 
-Signing then moved to the paid Unio Innovation team, which ends the 7-day expiry. App Group ids are
-globally unique and belong to the team that registered them, so Unio cannot claim the old one. Apple
-answers "An Application Group with Identifier 'group.com.guilherme44.simple-phone' is not
-available". The group is now `group.com.guilherme44.tsp`, named after the project rather than the
-bundle id. (`group.com.guilherme44.simple-phone-rn` was registered for an hour before that and never
-held any data.)
+1. **Free personal team (`2L3TMGME4A`), until November 2026.** The app was
+   `com.guilherme44.simple-phone-rn` and shared `group.com.guilherme44.simple-phone` with the old
+   Swift app on purpose, so a phone carrying that app's data kept it.
+2. **Unio team, development.** Signing moved to the paid Unio Innovation team, which ends the 7-day
+   expiry. App Group ids are globally unique and belong to the team that registered them, so Unio
+   could not claim the old group: Apple answers "An Application Group with Identifier
+   'group.com.guilherme44.simple-phone' is not available". The group became
+   `group.com.guilherme44.tsp` and the bundle ids `com.guilherme44.tsp` and its `.widget`.
+   (`group.com.guilherme44.simple-phone-rn` was registered for an hour on the way and never held
+   any data.)
+3. **Unio team, final, December 2026.** Before the first upload, the last moment a bundle id can
+   still change, everything moved under the publisher's domain. After an upload the bundle id is
+   permanent.
 
-The old id stays where it was: with the free-team builds of this app and with the old Swift app. A
-process signed by Unio cannot open that container at all, so no code here tries to read it. Existing
-data is copied into the new container once, by hand. The key, the JSON and every other key in the
-suite (`quote_stats`, `weather_cache`) are unchanged.
+No code here opens any of the old groups: a process can open only the groups it is signed with. The
+suite's keys (`launcher_config`, `quote_stats`, `weather_cache`) and the JSON never changed, so each
+move was a copy of one plist.
 
-### The bundle id changed too, and that is free
+### Moving a phone to a new group
 
-Builds up to November 2026 were `com.guilherme44.simple-phone-rn`. The App Store build is
-`com.guilherme44.tsp`, with the widget at `com.guilherme44.tsp.widget`: the old id named the React
-Native port rather than the product, nothing had been published under it, and after the first
-upload a bundle id is permanent.
+A new bundle id is a new app: it installs beside the old one, not over it, and placed widgets belong
+to the app that installed them. A new group is a new, empty container. On a phone with an older
+build:
 
-The App Group did not change. Both ids are signed by the Unio team and both carry
-`group.com.guilherme44.tsp`, so the new app installs beside an old Unio build, not over it, and
-opens the same container on its first launch: same apps, same phrases, same counters. Placed
-widgets belong to the app that installed them, so the widgets are placed again from the new app,
-and the old one can then be deleted. Deleting it does not delete the group while the new app is
-still installed.
+1. Copy the old group's `Library/Preferences/<old group>.plist` off the phone with
+   `xcrun devicectl device copy from --domain-type appGroupDataContainer`.
+2. Install the new build and, **before its first launch**, copy that file into the new group as
+   `Library/Preferences/group.br.dev.unio.tsp.plist` (`device copy to`, same domain type). Copy it
+   back once to see it arrived. Before the first launch, nothing has cached the empty suite yet.
+3. Launch, check the apps, the language and the city, and place the widgets again from the new app.
+4. Uninstall the old app. Uninstalling the last app in a group deletes that group's container,
+   which is why step 1 comes first.
 
-### Installing over the free-team build
-
-The application-identifier prefix changed with the team (`2L3TMGME4A.` is now `QLS3CMFZ92.`), and
-iOS refuses to install a build from one team over the same bundle id from another. On a phone that
-has the free-team build, the order is:
-
-1. Export `launcher_config` and `quote_stats` from `group.com.guilherme44.simple-phone`.
-2. Uninstall the free-team build. Its placed widgets go with it.
-3. Install the Unio build, copy the data into the new container, and place the widgets again.
-
-Uninstalling the last app in a group deletes that group's container. Step 1 can only be skipped if
-the old Swift app, which shares the old group, is still installed on the same phone.
+iOS also refuses to install a build from one team over the same bundle id from another (the
+application-identifier prefix is the team's). That bit the move off the free team; no free-team
+build ever carried the final ids, so it cannot bite again.
 
 ### Byte-identical in two plists, equal in three Swift files
 
@@ -770,16 +768,17 @@ Everything here was confirmed on this machine, not inferred from documentation.
 | Signing                    | Unio Innovation Ltda, `QLS3CMFZ92`, automatic       |
 | Release device build       | builds from the command line, embeds `main.jsbundle` |
 
-The last two rows were checked on **2026-11-26**: `xcodebuild` issued both development profiles
-with `group.com.guilherme44.tsp`, and `codesign -d --entitlements -` shows that group
-and team on both the app and `PlugIns/SimplePhoneWidget.appex`.
+The last two rows were checked again on **2026-12-02**, with the final ids: `xcodebuild` registered
+`br.dev.unio.tsp` and its widget, issued both development profiles with `group.br.dev.unio.tsp` and
+WeatherKit, and `codesign -d --entitlements -` shows that group and team on both the app and
+`PlugIns/SimplePhoneWidget.appex`.
 
 The first such build crashed at launch on the device: Xcode 27's SDK requires the UIScene lifecycle
 (`docs/native-notes.md`, "The scene lifecycle"). With it adopted, a Release build launches on the
 iOS 27.2 simulator, and the same build without the scene manifest reproduces the device crash there.
 The launch on the device is confirmed. A real widget tap remains to be checked.
 
-The App Store build (`com.guilherme44.tsp` 1.0.0 (1)) archives and exports for App Store Connect from
+The App Store build (`br.dev.unio.tsp` 1.0.0 (1)) archives and exports for App Store Connect from
 the command line, signed for distribution by the Unio team; see `docs/app-store.md`, "Verified".
 
 **A widget extension was confirmed to build, embed and launch on this exact stack**, first under CNG

@@ -233,7 +233,7 @@ public class LauncherNativeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LauncherNative")
 
-    Constants(["appGroupId": "group.com.guilherme44.tsp"])
+    Constants(["appGroupId": "group.br.dev.unio.tsp"])
 
     Function("readConfigJSON") { () -> String? in ... }
   }
@@ -367,7 +367,7 @@ that multiple binaries signed by the same team can both open, provided each one 
 `com.apple.security.application-groups` entitlement naming that group.
 
 ```swift
-let defaults = UserDefaults(suiteName: "group.com.guilherme44.tsp") ?? .standard
+let defaults = UserDefaults(suiteName: "group.br.dev.unio.tsp") ?? .standard
 ```
 
 Four things about that line are worth internalizing:
@@ -384,10 +384,12 @@ This is the shape of most iOS capability failures: things degrade to silence rat
 because the entitlement is verified before your code ever runs.
 
 **The id belongs to a team.** App Group ids are globally unique, and whoever registers one owns it.
-Moving this project from a free personal team to the paid Unio team meant a new group,
-`group.com.guilherme44.tsp`: Apple will not issue `group.com.guilherme44.simple-phone` to a second
-team, and a process signed by one team cannot open another team's container. Changing team is
-changing container, and the data does not follow on its own.
+Moving this project from a free personal team to the paid Unio team meant a new group: Apple will
+not issue `group.com.guilherme44.simple-phone` to a second team, and a process signed by one team
+cannot open another team's container. Changing team is changing container, and the data does not
+follow on its own. Renaming the group inside one team is the same: the final `group.br.dev.unio.tsp`
+started as an empty container next to the development `group.com.guilherme44.tsp`, and the data
+crossed as one copied plist (README, "Moving a phone to a new group").
 
 **The string is written five times, and that is the cheaper option.** Both entitlements, plus a
 literal in `ConfigStore.swift`, `QuoteCatalog.swift` and `LauncherNativeModule.swift`. One shared
@@ -976,7 +978,7 @@ separate switch in Certificates, Identifiers & Profiles (App Services tab), apar
 *capability* that automatic signing sets from the entitlement. A build without the service signs,
 installs and runs, and every call fails with an authentication error in the device log
 (`WDSJWTAuthenticatorServiceListener.Errors Code=2`). Apple's developer support names it as the most
-common WeatherKit failure. It is per App ID, so the widget's `com.guilherme44.tsp.widget` needs it as
+common WeatherKit failure. It is per App ID, so the widget's `br.dev.unio.tsp.widget` needs it as
 well as the app's.
 
 This is not hypothetical. The first device run of this code, on 2026-12-02, signed with both
@@ -992,6 +994,9 @@ enabled for this app's App ID. WeatherKit has to be enabled in both the "App Ser
 "App Capabilities" tab of the App ID in Certificates, Identifiers & Profiles.
 ```
 
+It said the same, word for word, for `br.dev.unio.tsp` on the first launch under the final ids,
+because a new App ID starts without the service even when the old one had it.
+
 The same signing-tier lesson as the App Group (part 2): the entitlement is decided before the code
 runs, and the failure is silence, not a crash. The widget falls back to its cache, which is correct
 behaviour and also makes the problem invisible from the home screen.
@@ -1004,7 +1009,7 @@ os_log mirrored to it does not:
 ```bash
 xcrun devicectl device process launch --device <udid> --terminate-existing --console \
   --environment-variables '{"OS_ACTIVITY_DT_MODE":"YES"}' \
-  --payload-url 'simplephonern://weather' com.guilherme44.tsp
+  --payload-url 'simplephonern://weather' br.dev.unio.tsp
 ```
 
 The Weather screen's preview then fetches, and both fetchers log one line either way:

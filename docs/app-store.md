@@ -13,24 +13,22 @@ the build is uploadable; see "Verified" at the end.
 
 | | App | Widget extension |
 | --- | --- | --- |
-| Bundle id | `com.guilherme44.tsp` | `com.guilherme44.tsp.widget` |
+| Bundle id | `br.dev.unio.tsp` | `br.dev.unio.tsp.widget` |
 | Display name | TSP | TSP |
 | Version | 1.0.0 (`MARKETING_VERSION`) | 1.0.0 |
 | Build | 1 (`CURRENT_PROJECT_VERSION`) | 1 |
 | Devices | iPhone only (`TARGETED_DEVICE_FAMILY = 1`) | iPhone only |
 | Minimum iOS | 17.0 | 17.0 |
 | Signing | Unio Innovation Ltda, `QLS3CMFZ92`, automatic | same |
-| App Group | `group.com.guilherme44.tsp` | same |
+| App Group | `group.br.dev.unio.tsp` | same |
 | WeatherKit | entitlement and app service | entitlement and app service |
 
-**Why the bundle id changed now.** The app shipped to devices as `com.guilherme44.simple-phone-rn`,
-named after the React Native port rather than the product. Nothing was published under it, so this
-is the last moment the change is free: after the first upload the bundle id is permanent. The App
-Group did not change from the Unio development build (`com.guilherme44.simple-phone-rn`, signed by
-Unio), which is what lets a phone carrying that build hand its data to the new one: both are signed
-by the same team, so both can open the group. A free-team build from before the move to Unio uses
-`group.com.guilherme44.simple-phone` and cannot share anything with this one; see the README,
-"Installing over the free-team build".
+**Why these ids.** Every id is under `br.dev.unio`, the publisher's domain (`unio.dev.br`)
+reversed. Development builds reached devices as `com.guilherme44.simple-phone-rn` and then
+`com.guilherme44.tsp`, with the group `group.com.guilherme44.tsp`. Nothing was uploaded under any of
+them, so moving before the first upload was free; after it the bundle id is permanent. A phone with a
+development build keeps its data by copying one plist into the new group before the new app's first
+launch; see the README, "Moving a phone to a new group".
 
 **Why iOS 17.** `containerBackground(for: .widget)` and `contentMarginsDisabled()` are iOS 17 APIs
 and the widget is built on both (`docs/native-notes.md`, part 1), and the Expo module's
@@ -367,7 +365,8 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > **A row does nothing.** The app it points at is probably not installed, and TSP says so. Edit the
 > row, or choose the app again from the catalog.
 >
-> **Contact:** contato@unio.dev.br. Privacy: tsp.unio.dev.br/privacy/.
+> **Contact:** contato@unio.dev.br. Privacy: tsp.unio.dev.br/privacy/. Terms:
+> tsp.unio.dev.br/terms/.
 
 **Português (Brasil)**
 
@@ -395,7 +394,8 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > **Uma linha não abre nada.** O app para o qual ela aponta provavelmente não está instalado, e o
 > TSP avisa. Edite a linha, ou escolha o app de novo no catálogo.
 >
-> **Contato:** contato@unio.dev.br. Privacidade: tsp.unio.dev.br/pt-br/privacy/.
+> **Contato:** contato@unio.dev.br. Privacidade: tsp.unio.dev.br/pt-br/privacy/. Termos:
+> tsp.unio.dev.br/pt-br/terms/.
 
 ---
 
@@ -467,11 +467,14 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 
 ## What is left, and only the owner can do it
 
-1. ~~Enable the WeatherKit app service on both App IDs.~~ Done on 2026-12-02 around 21:00 UTC, in
-   Certificates, Identifiers & Profiles > Identifiers > App Services tab > WeatherKit, for
-   `com.guilherme44.tsp` and `com.guilherme44.tsp.widget`. Automatic signing ticks the WeatherKit
-   *capability* from the entitlement; the *app service* is a second switch it does not touch. A new
-   App ID that calls WeatherKit needs the same. See "Verified".
+1. **Enable the WeatherKit app service on both App IDs**, `br.dev.unio.tsp` ("XC br dev unio tsp")
+   and `br.dev.unio.tsp.widget` ("XC br dev unio tsp widget"), in Certificates, Identifiers &
+   Profiles > Identifiers > the App ID > App Services tab > WeatherKit. Xcode registered both on
+   2026-12-02, with the App Group and the WeatherKit *capability* ticked from the entitlements; the
+   *app service* is a second switch automatic signing does not touch. Until it is on, every
+   WeatherKit call fails with the 401 under "Verified". It was done for the development ids the same
+   day and WeatherKit answered within minutes, so nothing else should be needed. While there, check
+   that both App IDs list `group.br.dev.unio.tsp` under App Groups.
 2. ~~Choose the contact address.~~ `contato@unio.dev.br`, in the drafts and the site.
 3. **Publish the site** (`risecode/tsp-site`) at `https://tsp.unio.dev.br`, check that `/support/`,
    `/privacy/` and `/terms/` (and the `/pt-br/` ones) answer, and put the URLs above in App Store
@@ -480,8 +483,9 @@ Leave the sign-in fields empty; there is nothing to sign in to.
    Agreement is accepted for the Unio account. A free app needs nothing else (no Paid Apps
    agreement, no tax or banking forms).
 5. **Create the app record.** Apps > + > New App: platform iOS, name `TSP: The Simple Phone`,
-   primary language English (U.S.), bundle id `com.guilherme44.tsp` (Xcode registered it on the
-   first signed build), SKU `tsp-ios`, full access.
+   primary language English (U.S.), bundle id `br.dev.unio.tsp` (Xcode registered it on the
+   first signed build), SKU `tsp-ios`, full access. The SKU is internal to the account, never shown
+   to anyone and unrelated to the bundle id, so it did not move with the ids.
 6. **Archive, then upload build 1.0.0 (1).** Archive from the commit you are submitting, at least
    the one named under "Verified" below, with the commands under "Releasing a new version". Do not
    upload an older archive: `/tmp` does not survive a reboot, and an archive from before the last
@@ -537,26 +541,32 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 
 ## Verified
 
-Checked on 2026-12-02, Xcode 27.2 (27B52). The archive below was built from commit `f4e621c` with a
-clean tree. Commits after it change only documentation.
+Checked on 2026-12-02, Xcode 27.2 (27B52), with the final ids. The archive below was built from
+commit `baa28fd` with a clean tree. Commits after it change only documentation and how a test
+spells a pattern.
 
-- `npx tsc --noEmit`, `npm test` (462 tests, 12 suites), `npm run lint`, `./scripts/test-relay-gate`
-  and `./scripts/test-weather`: clean. No `open-meteo`, `ipwho` or `geojs` anywhere in shipped
-  source or in the archived JS bundle.
+- `npx tsc --noEmit`, `npm test` (464 tests, 12 suites), `npm run lint`, `./scripts/test-relay-gate`
+  and `./scripts/test-weather`: clean. No `open-meteo`, `ipwho` or `geojs` in shipped source or in
+  the exported app, and no `com.guilherme44` either.
 - **Archive** `/tmp/tsp-archive/TSP.xcarchive` and **export** `/tmp/tsp-export/SimplePhone.ipa`
-  (15.9 MB, archived 20:31 UTC). Both binaries are signed "Apple Distribution: Unio Innovation Ltda (QLS3CMFZ92)", pass
-  `codesign --verify --deep --strict`, carry "iOS Team Store Provisioning Profile"s, and have
-  `com.apple.developer.weatherkit` true, `group.com.guilherme44.tsp`, and `get-task-allow` false.
-  Nothing was uploaded. `/tmp` does not survive a reboot: archive again before uploading.
-- **Device** (iPhone 17 Pro, development signing, Release, the build from `f4e621c`): App Group
-  data intact (5 apps, pt-BR, city set). Both development profiles carry the WeatherKit
-  entitlement. Until the WeatherKit app service was enabled, every call was refused with
-  `WDSJWTAuthenticatorServiceListener.Errors Code=2`, HTTP 401 (19:26 to 20:48 UTC). After it was
-  enabled, around 21:00 UTC, **WeatherKit answered both processes**: the app logged
-  `[weather] WeatherKit forecast: 10 days` from 21:04 UTC on every check, and the widget wrote
-  `weather_cache` at 21:10:30 UTC with ten days, the day boundaries read as UTC-3, and today's
+  (15.9 MB, archived 22:46 UTC). The two binaries are `br.dev.unio.tsp` and
+  `br.dev.unio.tsp.widget`, 1.0.0 (1), signed "Apple Distribution: Unio Innovation Ltda
+  (QLS3CMFZ92)". They pass `codesign --verify --deep --strict`, carry "iOS Team Store Provisioning
+  Profile"s, and have `com.apple.developer.weatherkit` true, `group.br.dev.unio.tsp`, and
+  `get-task-allow` false. Nothing was uploaded. `/tmp` does not survive a reboot: archive again
+  before uploading.
+- **Device** (iPhone 17 Pro, development signing, Release, the build from `baa28fd`): `xcodebuild
+  -allowProvisioningUpdates` registered both App IDs, the group and the WeatherKit capability, and
+  both development profiles carry the group and the entitlement. The development build's data was
+  copied into the new group before the first launch and came through intact (5 apps, pt-BR, city
+  set, the phrase counters); the development build was then uninstalled. WeatherKit refuses the new
+  App ID until its app service is on (owner step 1): at 22:43 UTC the Weather screen logged
+  `[weather] WeatherKit forecast failed: ... Code=2 "WeatherKit could not generate an
+  authentication token for br.dev.unio.tsp."`, HTTP 401.
+- **The same switch, proven on the development ids** earlier that day: every call was refused with
+  that 401 from 19:26 to 20:48 UTC. After the app service was enabled, around 21:00 UTC, the app
+  logged `[weather] WeatherKit forecast: 10 days` from 21:04 UTC on every check, and the widget
+  wrote `weather_cache` at 21:10:30 UTC with ten days, the day boundaries read as UTC-3, and today's
   current reading. The Weather screen shows the Apple Weather mark (Apple's pt-BR image reads
   "Tempo") and the "Other data sources" link to
-  `https://weatherkit.apple.com/legal-attribution.html`. The old `simple-phone-rn` development app,
-  which shared the App Group and kept writing Open-Meteo forecasts into it, has been removed from
-  the phone by its owner.
+  `https://weatherkit.apple.com/legal-attribution.html`.

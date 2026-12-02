@@ -16,7 +16,7 @@ import { jest } from '@jest/globals';
  */
 jest.mock('./modules/launcher-native', () => ({
   LauncherNative: {
-    appGroupId: 'group.com.guilherme44.tsp',
+    appGroupId: 'group.br.dev.unio.tsp',
     configKey: 'launcher_config',
     readConfigJSON: jest.fn((): string | null => null),
     writeConfigJSON: jest.fn(),

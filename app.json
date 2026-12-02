@@ -11,12 +11,12 @@
     "scheme": "simplephonern",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.guilherme44.tsp",
+      "bundleIdentifier": "br.dev.unio.tsp",
       "appleTeamId": "QLS3CMFZ92",
       "supportsTablet": false,
       "entitlements": {
         "com.apple.security.application-groups": [
-          "group.com.guilherme44.tsp"
+          "group.br.dev.unio.tsp"
         ]
       }
     },

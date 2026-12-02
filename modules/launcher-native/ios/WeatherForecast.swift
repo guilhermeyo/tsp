@@ -20,7 +20,7 @@ func jsonString<T: Encodable>(_ value: T) -> String {
 /// `com.apple.developer.weatherkit`, and each App ID needs the WeatherKit app
 /// service enabled, separately. See docs/native-notes.md, part 5.
 enum WeatherForecast {
-  private static let log = Logger(subsystem: "com.guilherme44.tsp", category: "weather")
+  private static let log = Logger(subsystem: "br.dev.unio.tsp", category: "weather")
 
   /// The same ten seconds the widget allows, for the same reason: a card
   /// that says Loading for as long as iOS takes to give up is worse than one
@@ -128,7 +128,7 @@ enum WeatherAttributionStore {
   /// guide gives. Shown only before the first attribution fetch succeeds.
   private static let fallbackLegalPage = "https://developer.apple.com/weatherkit/data-source-attribution/"
 
-  private static let log = Logger(subsystem: "com.guilherme44.tsp", category: "weather")
+  private static let log = Logger(subsystem: "br.dev.unio.tsp", category: "weather")
 
   /// What is stored. File NAMES, never paths: the app's container moves on
   /// every update, so an absolute path saved today is wrong tomorrow.

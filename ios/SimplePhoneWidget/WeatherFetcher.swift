@@ -8,7 +8,7 @@ import WeatherKit
 /// Named so it cannot be mistaken for WeatherKit's own `WeatherService`, which
 /// is spelled out in full below for the same reason. The extension needs the
 /// `com.apple.developer.weatherkit` entitlement AND the WeatherKit app service
-/// enabled on its App ID (`com.guilherme44.tsp.widget`), separately from the
+/// enabled on its App ID (`br.dev.unio.tsp.widget`), separately from the
 /// app's; without the service every call fails authentication and the strip
 /// keeps rendering the cache. See docs/native-notes.md, part 5.
 enum WeatherFetcher {
@@ -25,7 +25,7 @@ enum WeatherFetcher {
     /// Deadline.swift, and throws `DeadlinePassed` when this runs out.
     private static let timeout: TimeInterval = 10
 
-    private static let log = Logger(subsystem: "com.guilherme44.tsp.widget", category: "weather")
+    private static let log = Logger(subsystem: "br.dev.unio.tsp.widget", category: "weather")
 
     static func fetch(latitude: Double, longitude: Double, placeName: String) async throws -> WeatherSnapshot {
         let location = CLLocation(latitude: latitude, longitude: longitude)

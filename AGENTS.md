@@ -129,15 +129,17 @@ Byte-identical, non-negotiable. The JSON is what the old Swift app wrote; the Ap
 below.
 
 ```
-App Group:        group.com.guilherme44.tsp
+App Group:        group.br.dev.unio.tsp
 UserDefaults key: launcher_config
 Signing team:     Unio Innovation Ltda, QLS3CMFZ92
-Bundle ids:       com.guilherme44.tsp, and com.guilherme44.tsp.widget for the widget
+Bundle ids:       br.dev.unio.tsp, and br.dev.unio.tsp.widget for the widget
 ```
 
-The bundle ids were `com.guilherme44.simple-phone-rn` until the App Store build. Once a build is
-uploaded they are permanent; do not change them again. `src/store/__tests__/release.test.ts` pins
-them in every build configuration and in `app.json`.
+Every id sits under `br.dev.unio`, the publisher's domain (`unio.dev.br`) reversed. The earlier
+`com.guilherme44.*` ids were development-only and nothing was published under them. Once a build is
+uploaded the bundle ids are permanent; do not change them again. `src/store/__tests__/release.test.ts`
+pins them in every build configuration and in `app.json`, and fails if the old prefix appears in
+anything that ships.
 
 ```json
 {"apps":[{"id":"<uuid>","name":"...","urlString":"..."}],
@@ -170,13 +172,12 @@ It is also a Swift literal in `ConfigStore.swift`, `QuoteCatalog.swift` and
 stops seeing the app. `src/store/__tests__/appGroup.test.ts` checks all five copies, and counts the
 `launcher_config` and `quote_stats` literals too.
 
-The group was `group.com.guilherme44.simple-phone` until signing moved from the free personal team
-to the paid Unio team. App Group ids are globally unique and owned by the team that registered them,
-so Unio cannot have that one. It stays with the free-team builds and the old Swift app. No process
-signed by Unio can open it, so do not write code that tries to read it. iOS will not install the
-Unio build over the free-team one (the application-identifier prefix changed), and uninstalling the
-last app in a group deletes its container: export the data first. See the README, "Installing over
-the free-team build".
+The groups before this one were development-only: `group.com.guilherme44.simple-phone` (the free
+personal team and the old Swift app) and `group.com.guilherme44.tsp` (the Unio development builds).
+A process opens only the groups it is signed with, and no build here is signed with either, so do not
+write code that tries to read them. A phone moves its data into a new group once, by hand, and
+uninstalling the last app in a group deletes its container: export the data first. See the README,
+"The App Group story".
 
 ---
 
@@ -373,7 +374,7 @@ places where being wrong is SILENT rather than loud:
 | Release config (`release.test.ts`) | an upload refused, a review question, a widget version mismatch |
 | Swift twins of TS data (fallback rows, empty label, WeatherKit conditions and glyphs, the weather mark) | a widget that disagrees with its preview |
 | `parseForecast`, `parseSearch`, `parseResolve`, `parseAttribution` | a preview, a city search or an attribution that breaks on the answer that actually arrives |
-| No retired hosts, no `fetch` in `src/`, the WeatherKit entitlement (`release.test.ts`) | a third party back in the privacy answer, or a widget that can never authenticate |
+| No retired hosts or ids, no `fetch` in `src/`, the WeatherKit entitlement (`release.test.ts`) | a third party back in the privacy answer, a suite or a log under an id nothing else uses, or a widget that can never authenticate |
 | `WeatherSnapshot` and `WeatherCondition` (native) | a strip that names yesterday, shifts at the wrong midnight, or blanks after an update |
 | `WeatherSettings.drawable` and `absence` (native) | another city's week drawn as yours, or "set your city" with weather switched off |
 | `firstOf`, the deadline race (native) | a widget that hangs on a WeatherKit call, or a search that outlives its screen |
