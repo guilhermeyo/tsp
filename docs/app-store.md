@@ -519,14 +519,14 @@ Leave the sign-in fields empty; there is nothing to sign in to.
 
 ## Verified
 
-Checked on 2026-12-02, Xcode 27.2 (27B52). The archive below was built from commit `2eca60b` with a
+Checked on 2026-12-02, Xcode 27.2 (27B52). The archive below was built from commit `f4e621c` with a
 clean tree. Commits after it change only documentation.
 
 - `npx tsc --noEmit`, `npm test` (462 tests, 12 suites), `npm run lint`, `./scripts/test-relay-gate`
   and `./scripts/test-weather`: clean. No `open-meteo`, `ipwho` or `geojs` anywhere in shipped
   source or in the archived JS bundle.
 - **Archive** `/tmp/tsp-archive/TSP.xcarchive` and **export** `/tmp/tsp-export/SimplePhone.ipa`
-  (15.9 MB, archived 19:55 UTC). Both binaries are signed "Apple Distribution: Unio Innovation Ltda (QLS3CMFZ92)", pass
+  (15.9 MB, archived 20:31 UTC). Both binaries are signed "Apple Distribution: Unio Innovation Ltda (QLS3CMFZ92)", pass
   `codesign --verify --deep --strict`, carry "iOS Team Store Provisioning Profile"s, and have
   `com.apple.developer.weatherkit` true, `group.com.guilherme44.tsp`, and `get-task-allow` false.
   Nothing was uploaded. `/tmp` does not survive a reboot: archive again before uploading.
@@ -537,8 +537,8 @@ clean tree. Commits after it change only documentation.
   and the "Other data sources" link, and the attribution call cached
   `https://weatherkit.apple.com/legal-attribution.html`. **The forecast itself was refused**: the
   device log shows `WDSJWTAuthenticatorServiceListener.Errors Code=2`, HTTP 401, "the WeatherKit App
-  Service is not enabled for this app's App ID", first at 19:26 UTC and again at 19:54 UTC with the
-  build from `2eca60b`. That is owner step 1 above, on both App IDs, and until it is done the
+  Service is not enabled for this app's App ID", first at 19:26 UTC and again at 20:30 UTC with the
+  build from `f4e621c`. That is owner step 1 above, on both App IDs, and until it is done the
   preview offers "Change city".
 - **The old development app shares the cache.** `com.guilherme44.simple-phone-rn` is signed by the
   same team and opens the same App Group, so its widget still fetches from Open-Meteo and writes
