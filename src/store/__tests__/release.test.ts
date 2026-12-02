@@ -17,8 +17,8 @@ import { join } from 'path';
 const root = join(__dirname, '..', '..', '..');
 const source = (path: string): string => readFileSync(join(root, path), 'utf8');
 
-const APP_ID = 'com.guilherme44.tsp';
-const WIDGET_ID = 'com.guilherme44.tsp.widget';
+const APP_ID = 'br.dev.unio.tsp';
+const WIDGET_ID = 'br.dev.unio.tsp.widget';
 const TEAM = 'QLS3CMFZ92';
 
 const pbxproj = source('ios/SimplePhone.xcodeproj/project.pbxproj');
@@ -270,6 +270,26 @@ describe('network', () => {
 
   it('carries no App Transport Security exception for any host', () => {
     expect(appPlist).not.toMatch(/NSExceptionDomains/);
+  });
+});
+
+/**
+ * The reverse-DNS prefix of the development ids, before the App Store ones.
+ * Nothing was published under it. A copy left behind still builds and signs:
+ * a group literal opens a suite nobody writes, a Logger subsystem is one no
+ * filter for the app matches. Spelled in pieces like the hosts above.
+ */
+const RETIRED_PREFIX = new RegExp(['com', 'guilherme44'].join('\\.'), 'i');
+
+describe('retired ids', () => {
+  it('appear in nothing that ships', () => {
+    const offenders = shipped().filter((path) => RETIRED_PREFIX.test(source(path)));
+    expect(offenders).toEqual([]);
+  });
+
+  it('are not in the Xcode project or the export options', () => {
+    expect(pbxproj).not.toMatch(RETIRED_PREFIX);
+    expect(source('ios/ExportOptions.plist')).not.toMatch(RETIRED_PREFIX);
   });
 });
 

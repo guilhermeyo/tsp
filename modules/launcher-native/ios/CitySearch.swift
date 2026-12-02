@@ -17,7 +17,7 @@ import os
 final class CitySearch: NSObject {
   static let shared = CitySearch()
 
-  private static let log = Logger(subsystem: "com.guilherme44.tsp", category: "city-search")
+  private static let log = Logger(subsystem: "br.dev.unio.tsp", category: "city-search")
 
   /// Eight seconds for a search, the same budget the old network search had.
   /// A captive-portal Wi-Fi would otherwise leave the row spinning until iOS
