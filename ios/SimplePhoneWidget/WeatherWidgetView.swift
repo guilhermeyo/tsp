@@ -66,7 +66,11 @@ struct WeatherWidgetView: View {
     /// The text form, not the downloaded image: it takes the theme's colour on
     /// either background with no asset to cache, and the Apple logo is the
     /// system font's U+F8FF, so it renders only on Apple platforms, which is
-    /// the only place this runs. Never translated: it is a trademark.
+    /// the only place this runs.
+    ///
+    /// In the app's language, because Apple's own mark is: the image
+    /// WeatherKit serves a pt-BR phone reads " Tempo", the Weather app's name
+    /// there. See `attributionName(language:)`.
     ///
     /// The legal link the terms ask for beside it cannot live here, because a
     /// widget cannot open a web page, only its app. The whole widget opens the
@@ -75,13 +79,28 @@ struct WeatherWidgetView: View {
     /// 10pt and one line, sized against the smallest medium widget iOS 17 runs
     /// on (the SE's, 148pt tall): the extra-large strip plus this line is 141.
     private var attribution: some View {
+        let name = Self.attributionName(language: entry.language)
         // `verbatim`, so the build does not extract a trademark into the
         // string catalog as something to translate.
-        Text(verbatim: "\u{F8FF} Weather")
+        return Text(verbatim: "\u{F8FF} \(name)")
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(theme.textColor.opacity(0.45))
             .lineLimit(1)
-            .accessibilityLabel(Text(verbatim: "Apple Weather"))
+            .accessibilityLabel(Text(verbatim: "Apple \(name)"))
+    }
+
+    /// The Weather app's name as Apple spells it in each language, which is
+    /// the word in Apple's localized mark. Chosen by primary subtag, like
+    /// `emptyMessage`. TWIN: `APPLE_WEATHER_NAMES` in src/domain/attribution.ts,
+    /// which the Weather screen draws when it has no image, and which
+    /// attribution.test.ts holds to this switch.
+    private static func attributionName(language: String) -> String {
+        switch language.lowercased().prefix(2) {
+        case "pt": return "Tempo"
+        case "es": return "Tiempo"
+        case "ja": return "天気"
+        default: return "Weather"
+        }
     }
 
     private func column(

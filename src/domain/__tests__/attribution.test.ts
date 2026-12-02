@@ -1,7 +1,14 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { APPLE_WEATHER_TEXT, FALLBACK_ATTRIBUTION, FALLBACK_LEGAL_PAGE, parseAttribution } from '../attribution';
+import {
+  APPLE_WEATHER_NAMES,
+  appleWeatherText,
+  FALLBACK_ATTRIBUTION,
+  FALLBACK_LEGAL_PAGE,
+  parseAttribution,
+} from '../attribution';
+import { APP_LANGUAGES, type AppLanguage } from '../types';
 
 /**
  * WeatherKit's terms require the Apple Weather mark and a link to its data
@@ -58,12 +65,32 @@ describe('the Swift twins', () => {
     expect(swift?.[1]).toBe(FALLBACK_LEGAL_PAGE);
   });
 
-  /** The widget draws the text form; the screen falls back to it. One mark. */
-  it('writes the text mark the way the widget does', () => {
-    const swift = /Text\(verbatim: "\\u\{F8FF\} Weather"\)/.test(
-      source('ios/SimplePhoneWidget/WeatherWidgetView.swift')
-    );
-    expect(swift).toBe(true);
-    expect(APPLE_WEATHER_TEXT).toBe('\uF8FF Weather');
+  /**
+   * The widget draws the text form; the screen falls back to it. Both name
+   * the Weather app as Apple does in each language, so the mark under the
+   * strip and the one on the screen above it say the same word.
+   */
+  const widget = source('ios/SimplePhoneWidget/WeatherWidgetView.swift');
+  const body = /func attributionName\(language: String\) -> String \{([\s\S]*?)\n {4}\}/.exec(widget)?.[1] ?? '';
+  const cases: Record<string, string> = Object.fromEntries(
+    Array.from(body.matchAll(/(case "(\w\w)"|default): return "([^"]*)"/g), (match) => [
+      match[2] ?? 'default',
+      match[3] ?? '',
+    ])
+  );
+  const swiftFor: Record<AppLanguage, string | undefined> = {
+    'pt-BR': cases.pt,
+    en: cases.default,
+    es: cases.es,
+    ja: cases.ja,
+  };
+
+  it.each(APP_LANGUAGES)('names the mark in %s as the widget does', (language) => {
+    expect(APPLE_WEATHER_NAMES[language]).toBe(swiftFor[language]);
+    expect(appleWeatherText(language)).toBe(`\uF8FF ${swiftFor[language]}`);
+  });
+
+  it('puts the Apple logo in front of the name on the widget too', () => {
+    expect(widget).toContain('Text(verbatim: "\\u{F8FF} \\(name)")');
   });
 });

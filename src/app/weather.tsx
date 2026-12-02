@@ -17,7 +17,7 @@ import {
 
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { WeatherPreviewCard } from '@/components/WeatherPreviewCard';
-import { APPLE_WEATHER_TEXT, parseAttribution, type Attribution } from '@/domain/attribution';
+import { APPLE_WEATHER_NAMES, appleWeatherText, parseAttribution, type Attribution } from '@/domain/attribution';
 import { resolvePlace, searchPlaces, type PlaceCandidate } from '@/domain/geocoding';
 import { TEMPERATURE_UNITS, type TemperatureUnit } from '@/domain/types';
 import { useStrings } from '@/i18n/useStrings';
@@ -221,16 +221,16 @@ export default function WeatherScreen() {
                   {attribution.mark === null ? (
                     <Text
                       style={[styles.attributionText, { color: secondaryLabel }]}
-                      accessibilityLabel="Apple Weather"
+                      accessibilityLabel={`Apple ${APPLE_WEATHER_NAMES[language]}`}
                     >
-                      {APPLE_WEATHER_TEXT}
+                      {appleWeatherText(language)}
                     </Text>
                   ) : (
                     <Image
                       source={{ uri: theme.isDark ? attribution.mark.dark : attribution.mark.light }}
                       style={{ height: MARK_HEIGHT, width: MARK_HEIGHT * attribution.mark.aspectRatio }}
                       resizeMode="contain"
-                      accessibilityLabel="Apple Weather"
+                      accessibilityLabel={`Apple ${APPLE_WEATHER_NAMES[language]}`}
                     />
                   )}
                   <Pressable

@@ -1024,6 +1024,9 @@ the forums passed once the mark was on every view showing weather data, so the w
 - **The widget** draws the text form, `"\u{F8FF} Weather"`. U+F8FF is the Apple logo in Apple's
   system fonts. Text takes the theme's colour on either background and needs no asset. It is drawn
   with `Text(verbatim:)`, so the build does not extract a trademark into the string catalog.
+- **The mark is localized, by Apple.** On a pt-BR phone the image `attribution` serves reads
+  "\u{F8FF} Tempo", the Weather app's name there. So the widget's text form, and the screen's
+  fallback, use the Weather app's name in the app's language: Weather, Tempo, Tiempo, 天気.
 - **The link** cannot live on the widget. A widget cannot open a web page, only its own app, so the
   whole widget opens the Weather screen and the link sits there.
 - **The app** asks `WeatherService.shared.attribution` for the combined mark's light and dark image

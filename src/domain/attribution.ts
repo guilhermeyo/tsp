@@ -7,12 +7,28 @@
  * the screen draws the text form of the mark instead.
  */
 
+import type { AppLanguage } from './types';
+
+/**
+ * The Weather app's name as Apple spells it in each language. Apple's own
+ * mark is localized: the image WeatherKit serves a pt-BR phone reads
+ * "Tempo" after the logo. TWIN: `attributionName(language:)` in
+ * ios/SimplePhoneWidget/WeatherWidgetView.swift, which the widget draws.
+ */
+export const APPLE_WEATHER_NAMES: Record<AppLanguage, string> = {
+  en: 'Weather',
+  'pt-BR': 'Tempo',
+  es: 'Tiempo',
+  ja: '天気',
+};
+
 /**
  * The text form of the mark. U+F8FF is the Apple logo in Apple's system
  * fonts, so it renders only on Apple platforms, the only place this runs.
- * A trademark: never translated.
  */
-export const APPLE_WEATHER_TEXT = ' Weather';
+export function appleWeatherText(language: AppLanguage): string {
+  return `\uF8FF ${APPLE_WEATHER_NAMES[language]}`;
+}
 
 /**
  * Apple's own page of WeatherKit's data sources, the link its get-started guide

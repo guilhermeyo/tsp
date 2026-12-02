@@ -194,9 +194,10 @@ from JavaScript, and `release.test.ts` fails if any of that comes back.
   fails authentication (`WDSJWTAuthenticatorServiceListener.Errors Code=2` in the device log), so the
   widget sits on its cache forever. Suspect that before suspecting code.
 - **The Apple Weather mark is required, not decoration.** WeatherKit's terms want the mark wherever
-  its data is shown, plus a link to its other data sources. The widget draws `"\u{F8FF} Weather"`
-  under the strip; the Weather screen draws the mark and the link under the preview. Do not remove
-  either.
+  its data is shown, plus a link to its other data sources. The widget draws the text form: the
+  Apple logo (`\u{F8FF}`) and the Weather app's name in the app's language (Weather, Tempo,
+  Tiempo, 天気), as Apple's own localized mark does. The Weather screen draws the mark and the link
+  under the preview. Do not remove either.
 - **No location permission, and no guessed city.** The user types a city. With none set, the widget
   shows its empty label and makes no call; there is no fallback place anywhere. Adding CoreLocation
   means a usage description in four languages, a privacy answer and a test change, on purpose.
