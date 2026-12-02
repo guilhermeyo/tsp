@@ -509,7 +509,7 @@ Leave the sign-in fields empty; there is nothing to sign in to.
   one call an hour (`WeatherProvider.refreshInterval`; every placed copy shares the App Group cache),
   about 720 a month, so the included tier covers roughly 690 phones fetching around the clock. The
   Weather screen's preview adds a call only when its place has not been fetched in the last 30
-  minutes. Past the tier, Apple bills. **Owner decision before launch:** a two-hour refresh halves
+  minutes since the app was opened (the memory is not kept across launches). Past the tier, Apple bills. **Owner decision before launch:** a two-hour refresh halves
   the widget's cost, and the strip's numbers are daily highs except today's current reading.
 - **A refused relay is silent.** A widget row tapped in the seconds after it was edited or deleted,
   while the widget still draws the old one, opens TSP instead of the old target
