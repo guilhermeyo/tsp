@@ -38,7 +38,6 @@ export const ja: Strings = {
   hubAppearanceValue: (font, size) => `${font}、${size}`,
   // ブランド名もバージョン番号もラテン文字なので、間は半角スペースのまま。
   hubVersion: (app, version) => `${app} ${version}`,
-  hubAttribution: (provider, license) => `${provider}による気象データ、${license}`,
 
   appsEdit: '編集',
   appsDone: '完了',
@@ -56,8 +55,10 @@ export const ja: Strings = {
   weatherSearchHint: '都市名',
   weatherSearchNoMatch: (query) => `「${query}」に一致する都市はありません。`,
   weatherSearchFailed: '都市検索に接続できませんでした。接続を確認して、もう一度入力してください。',
+  weatherPickFailed: 'この場所を取得できませんでした。接続を確認して、もう一度タップしてください。',
+  weatherOtherSources: 'その他のデータソース',
   weatherFooterPrivacy:
-    '保存されるのは都市名と、丸めた座標だけです。このアプリが位置情報を求めることはありません。',
+    '保存されるのは都市名と、約1キロ単位に丸めた座標だけです。都市の検索と天気予報はAppleが提供します。このアプリが位置情報を求めることはありません。',
   weatherSectionUnits: '単位',
   a11yTemperatureUnit: '温度の単位',
   weatherFooterUnits:

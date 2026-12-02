@@ -21,9 +21,10 @@ export type TextSize = 'small' | 'medium' | 'large' | 'extraLarge';
 
 /**
  * The app's ONE language setting. There is no second copy of this value
- * anywhere: it governs the UI strings, the bundled phrases, the language the
- * city search asks Open-Meteo for, and the weekday abbreviations the weather
- * widget renders over in Swift, in another process.
+ * anywhere: it governs the UI strings, the bundled phrases, and the weekday
+ * abbreviations the weather widget renders over in Swift, in another process.
+ * City search is the exception it cannot reach: Apple Maps takes no locale and
+ * answers in the phone's language.
  *
  * A CONCRETE tag, never 'system'. Resolving 'system' would need two independent
  * resolvers — this side picking a phrase catalog, Swift picking weekday names —
@@ -165,12 +166,10 @@ export const DEFAULT_QUOTES: Quotes = {
  * decoding.
  *
  * `enabled` starts true and the place starts EMPTY, which reads backwards until
- * you see the widget: there is no default city here on purpose. A widget that
+ * you see the widget: there is no default city here, or anywhere. A widget that
  * says Sao Paulo to someone in Lisbon is worse than one that asks to be
- * configured, and the widget already knows how to say so. The compiled-in
- * `WeatherSettings.fallbackPlace` on the Swift side is a different thing: it
- * covers the case where the App Group does not share and the widget can see no
- * config at all.
+ * configured, and the widget already knows how to say so. Nothing guesses a
+ * city either: the user picks one.
  *
  * `unit` is only the fallback. First run seeds it from the system through
  * `resolveInitialUnit()`.
