@@ -132,7 +132,11 @@ export default function WeatherScreen() {
         ? answer.search
         : { status: 'searching' };
 
+  // Only once there is a city: before that no Apple data is on screen, and
+  // nothing but the search text should leave the phone.
+  const hasCity = weather.latitude !== null;
   useEffect(() => {
+    if (!hasCity) return;
     let cancelled = false;
     void LauncherNative.weatherAttributionJSON()
       .then((json) => {
@@ -144,7 +148,7 @@ export default function WeatherScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hasCity]);
 
   /**
    * No city is ever chosen for the user. With none set, the preview says so
@@ -210,7 +214,7 @@ export default function WeatherScreen() {
             Apple is on screen yet. The widget carries the mark too; the link
             can only live here, since a widget cannot open a web page.
           */}
-          {weather.latitude !== null && (
+          {hasCity && (
             <View style={styles.attribution}>
               {attribution === null ? null : (
                 <>

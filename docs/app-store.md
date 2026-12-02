@@ -253,9 +253,11 @@ What leaves the phone, all of it at city level, and only for the city the user t
 | The chosen city's coordinates, rounded to two decimals (about a kilometre) | Apple Weather | WeatherKit, from the widget and from the Weather screen's preview |
 | A request for the Apple Weather mark and its legal link | Apple Weather | WeatherKit's attribution, then the two mark images from the URLs it names; at most once a week |
 
-There is no location permission, no CoreLocation, no IP lookup and no request from JavaScript. With
-no city chosen, or with weather turned off, nothing is sent at all. Everything else (the app list,
-the phrases, the theme, the counters, the city itself) lives in the App Group on the device.
+There is no location permission, no CoreLocation, no IP lookup and no request from JavaScript.
+Until a city is chosen, nothing leaves the phone but the text typed into the search. With the
+weather widget turned off, the widget makes no request; the app still asks for the preview while
+its Weather screen is open. Everything else (the app list, the phrases, the theme, the counters,
+the city itself) lives in the App Group on the device.
 **Tracking: No.** `NSPrivacyTracking` is false and there are no tracking domains.
 
 **If you would rather be conservative,** the defensible alternative is one data type, Location >
@@ -297,7 +299,8 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > identifiable information, and is never tracked between requests. Apple's privacy policy applies
 > to those requests: apple.com/legal/privacy.
 >
-> With no city chosen, or with the weather widget turned off, no weather request is made at all.
+> No weather request is made before you choose a city. With the weather widget turned off, the
+> widget makes none; TSP only asks for the forecast while you have its Weather screen open.
 >
 > Questions: TODO_CONTACT_EMAIL.
 >
@@ -321,7 +324,9 @@ The widget declares only user defaults. The pods' own manifests are bundled too
 > pedido e outro. A política de privacidade da Apple vale para esses pedidos:
 > apple.com/br/legal/privacy.
 >
-> Sem cidade escolhida, ou com o widget do tempo desligado, nenhum pedido de previsão é feito.
+> Nenhum pedido de previsão é feito antes de você escolher uma cidade. Com o widget do tempo
+> desligado, o widget não faz nenhum; o TSP só pede a previsão enquanto você está com a tela
+> Clima aberta.
 >
 > Dúvidas: TODO_CONTACT_EMAIL.
 >
