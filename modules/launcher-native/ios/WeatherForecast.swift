@@ -4,6 +4,13 @@ import os
 import UIKit
 import WeatherKit
 
+/// Plain values to a JSON string, the only shape that crosses into JS here.
+/// See `writeConfigJSON` for why the boundary is stringly typed.
+func jsonString<T: Encodable>(_ value: T) -> String {
+  guard let data = try? JSONEncoder().encode(value) else { return "{}" }
+  return String(decoding: data, as: UTF8.self)
+}
+
 /// The in-app preview's forecast, and the Apple Weather attribution shown
 /// beside it.
 ///
@@ -38,8 +45,25 @@ enum WeatherForecast {
     let days: [Day]
   }
 
+  /// The last answers, per place, so coming back to the Weather screen costs
+  /// no WeatherKit call. The membership's 500,000 calls a month are shared by
+  /// every user and every Unio app that uses WeatherKit, and a preview that
+  /// fetched on every visit would spend them on nothing new. Thirty minutes:
+  /// shorter than the widget's hour, so the preview is never staler than the
+  /// strip it previews. Memory only; a new launch asks again.
+  private static let memoLifetime: TimeInterval = 30 * 60
+  private static let memoLock = NSLock()
+  nonisolated(unsafe) private static var memo: [String: (at: Date, json: String)] = [:]
+
   /// Celsius only. The unit is applied in JS, so switching it costs no call.
   static func fetchJSON(latitude: Double, longitude: Double) async throws -> String {
+    // Two decimals, the precision a city is stored at, so the key is the place.
+    let key = String(format: "%.2f,%.2f", latitude, longitude)
+    let remembered = memoLock.withLock { memo[key] }
+    if let remembered, remembered.at.timeIntervalSinceNow > -memoLifetime {
+      return remembered.json
+    }
+
     let location = CLLocation(latitude: latitude, longitude: longitude)
     do {
       let (current, daily) = try await firstOf(timeout: timeout) {
@@ -59,10 +83,16 @@ enum WeatherForecast {
       let now = current.temperature.converted(to: .celsius).value
       // The success line beside the failure one. A count, no place.
       log.notice("WeatherKit forecast: \(days.count, privacy: .public) days")
-      return jsonString(Payload(
+      let json = jsonString(Payload(
         currentC: now.isFinite ? now : nil,
         currentCondition: current.condition.rawValue,
         days: days))
+      // Failures are never remembered: the next visit should try again.
+      memoLock.withLock {
+        memo = memo.filter { $0.value.at.timeIntervalSinceNow > -memoLifetime }
+        memo[key] = (Date(), json)
+      }
+      return json
     } catch {
       // The error only, never the place.
       log.error("WeatherKit forecast failed: \(String(describing: error), privacy: .public)")
@@ -89,6 +119,10 @@ enum WeatherAttributionStore {
   private static let lightFile = "combined-mark-light.png"
   private static let darkFile = "combined-mark-dark.png"
   private static let refreshAfter: TimeInterval = 7 * 24 * 60 * 60
+  /// When the link arrived but the images did not, how long to keep drawing
+  /// the text form before asking again, so a failing download is not retried
+  /// on every visit to the screen.
+  private static let retryMarksAfter: TimeInterval = 60 * 60
 
   /// Apple's own page of WeatherKit's data sources, the link its get-started
   /// guide gives. Shown only before the first attribution fetch succeeds.
@@ -119,8 +153,14 @@ enum WeatherAttributionStore {
   /// which is still a complete attribution.
   static func loadJSON() async -> String {
     let stored = load()
-    if let stored, stored.hasMarks, Date().timeIntervalSince(stored.fetchedAt) < refreshAfter, marksExist() {
-      return jsonString(payload(stored))
+    if let stored {
+      let age = Date().timeIntervalSince(stored.fetchedAt)
+      if stored.hasMarks, age >= 0, age < refreshAfter, marksExist() {
+        return jsonString(payload(stored))
+      }
+      if !stored.hasMarks, age >= 0, age < retryMarksAfter {
+        return jsonString(payload(stored))
+      }
     }
     if let fresh = try? await firstOf(timeout: 10, { try await refresh() }) {
       return jsonString(payload(fresh))

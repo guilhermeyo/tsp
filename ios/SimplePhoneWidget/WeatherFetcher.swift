@@ -13,8 +13,6 @@ import WeatherKit
 /// keeps rendering the cache. See docs/native-notes.md, part 5.
 enum WeatherFetcher {
     enum Failure: Error {
-        /// WeatherKit did not answer in time. See `timeout`.
-        case timedOut
         /// The answer carried no usable day. Thrown so the provider keeps the
         /// cache instead of drawing an empty strip over it.
         case emptyForecast
@@ -23,7 +21,8 @@ enum WeatherFetcher {
     /// A widget that hangs is worse than a widget showing yesterday's
     /// forecast: while the provider is blocked, the system keeps displaying
     /// its archived snapshot, which can be hours old and has no way to say so.
-    /// Failing fast into the cache is strictly better.
+    /// Failing fast into the cache is strictly better. `firstOf` is in
+    /// Deadline.swift, and throws `DeadlinePassed` when this runs out.
     private static let timeout: TimeInterval = 10
 
     private static let log = Logger(subsystem: "com.guilherme44.tsp.widget", category: "weather")
@@ -69,38 +68,5 @@ enum WeatherFetcher {
         // "does WeatherKit work here" without a screenshot. A count, no place.
         log.notice("WeatherKit forecast: \(snapshot.days.count, privacy: .public) days")
         return snapshot
-    }
-
-    /// `operation`, or `Failure.timedOut` once `timeout` passes, whichever is
-    /// first.
-    ///
-    /// Not a task group. A group waits for every child before it returns, even
-    /// after `cancelAll()`, so a WeatherKit call that ignores cancellation
-    /// would hold the "timed out" answer hostage for as long as it hangs. Here
-    /// the loser is cancelled and simply never heard from again.
-    private static func firstOf<T>(
-        timeout: TimeInterval,
-        _ operation: @escaping @Sendable () async throws -> T
-    ) async throws -> T {
-        let gate = OSAllocatedUnfairLock(initialState: false)
-        let claim = { gate.withLock { done in defer { done = true }; return !done } }
-
-        return try await withCheckedThrowingContinuation { continuation in
-            let work = Task {
-                do {
-                    let value = try await operation()
-                    if claim() { continuation.resume(returning: value) }
-                } catch {
-                    if claim() { continuation.resume(throwing: error) }
-                }
-            }
-            Task {
-                try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                if claim() {
-                    work.cancel()
-                    continuation.resume(throwing: Failure.timedOut)
-                }
-            }
-        }
     }
 }

@@ -14,15 +14,27 @@ import os
 /// MapKit takes no locale. The two agree unless the user picked a different
 /// language inside TSP.
 @MainActor
-final class CitySearch {
+final class CitySearch: NSObject {
   static let shared = CitySearch()
 
   private static let log = Logger(subsystem: "com.guilherme44.tsp", category: "city-search")
 
-  /// Eight seconds, as the forecast card allows. A captive-portal Wi-Fi would
-  /// otherwise leave the row spinning until iOS gives up a minute later.
+  /// Eight seconds for a search, the same budget the old network search had.
+  /// A captive-portal Wi-Fi would otherwise leave the row spinning until iOS
+  /// gives up a minute later. (The forecast allows ten: it is not typed.)
   private static let timeout: TimeInterval = 8
   private static let resultCount = 5
+
+  /// One completer for the life of the app, as MapKit intends: it throttles
+  /// and refines by itself, which a completer per query would throw away.
+  private let completer = MKLocalSearchCompleter()
+  /// The search waiting on the completer. At most one: a newer query
+  /// supersedes it, and JS has already dropped the older answer by then.
+  private var pending: CheckedContinuation<[MKLocalSearchCompletion], Error>?
+  /// The fragment the completer last answered. Setting the SAME fragment
+  /// again makes it call nothing back, so a repeated query is answered from
+  /// `completer.results` instead of waiting out the timeout.
+  private var answered: String?
 
   /// The candidates recent searches returned, by the id JS was given. Kept
   /// across several searches rather than only the last, because answers can
@@ -31,6 +43,8 @@ final class CitySearch {
   private var completions: [String: MKLocalSearchCompletion] = [:]
   private var order: [String] = []
   private var nextId = 0
+
+  private struct Superseded: Error {}
 
   private struct Row: Encodable {
     let id: String
@@ -58,17 +72,26 @@ final class CitySearch {
     let status = "failed"
   }
 
+  override private init() {
+    super.init()
+    completer.delegate = self
+    // Addresses, which is where cities, regions and countries live. Points of
+    // interest would offer a restaurant called "Tokyo".
+    completer.resultTypes = .address
+  }
+
   /// `{"status":"ok","places":[...]}`, or `{"status":"failed"}` when the
   /// search never answered. Never throws: JS has to tell "no such city" from
   /// "no network", and a rejection would erase that difference.
+  ///
+  /// No minimum length: 津 (Tsu) is a city of one character.
   func searchJSON(_ query: String) async -> String {
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return jsonString(Found(places: [])) }
 
-    let request = CompleterRequest()
     do {
-      let found = try await firstOf(timeout: Self.timeout, onTimeout: { Task { @MainActor in request.cancel() } }) {
-        try await request.run(trimmed)
+      let found = try await firstOf(timeout: Self.timeout, onTimeout: { Task { @MainActor in CitySearch.shared.abandon() } }) {
+        try await CitySearch.shared.complete(trimmed)
       }
       let rows = found.prefix(Self.resultCount).map { completion -> Row in
         nextId += 1
@@ -82,6 +105,8 @@ final class CitySearch {
         completions[order.removeFirst()] = nil
       }
       return jsonString(Found(places: Array(rows)))
+    } catch is Superseded {
+      return jsonString(Failed())
     } catch {
       Self.log.error("city search failed: \(String(describing: error), privacy: .public)")
       return jsonString(Failed())
@@ -112,51 +137,53 @@ final class CitySearch {
       return jsonString(Failed())
     }
   }
-}
 
-/// One completer per search, so two searches in flight never share state.
-@MainActor
-private final class CompleterRequest: NSObject {
-  private let completer = MKLocalSearchCompleter()
-  private var continuation: CheckedContinuation<[MKLocalSearchCompletion], Error>?
-
-  func run(_ query: String) async throws -> [MKLocalSearchCompletion] {
-    try await withCheckedThrowingContinuation { continuation in
-      self.continuation = continuation
-      completer.delegate = self
-      // Addresses, which is where cities, regions and countries live. Points
-      // of interest would offer a restaurant called "Tokyo".
-      completer.resultTypes = .address
+  /// The completer's answer for `query`.
+  private func complete(_ query: String) async throws -> [MKLocalSearchCompletion] {
+    if query == answered, completer.queryFragment == query {
+      return completer.results
+    }
+    return try await withCheckedThrowingContinuation { continuation in
+      settle(.failure(Superseded()))
+      pending = continuation
+      answered = nil
       completer.queryFragment = query
     }
   }
 
-  func cancel() {
+  /// The deadline won: stop the completer, and forget its fragment so the same
+  /// query typed again is really asked again.
+  private func abandon() {
     completer.cancel()
-    finish(.failure(CancellationError()))
+    completer.queryFragment = ""
+    answered = nil
+    settle(.failure(DeadlinePassed()))
   }
 
-  fileprivate func finish(_ result: Result<[MKLocalSearchCompletion], Error>) {
-    guard let continuation else { return }
-    self.continuation = nil
-    completer.delegate = nil
-    continuation.resume(with: result)
+  private func settle(_ result: Result<[MKLocalSearchCompletion], Error>) {
+    guard let pending else { return }
+    self.pending = nil
+    pending.resume(with: result)
   }
 }
 
-extension CompleterRequest: @preconcurrency MKLocalSearchCompleterDelegate {
-  /// The completer may refine its answer more than once; the first is enough.
+extension CitySearch: @preconcurrency MKLocalSearchCompleterDelegate {
+  /// The completer may refine its answer more than once; the first one
+  /// settles the search, and later ones only refresh `results`.
   func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-    finish(.success(completer.results))
+    answered = completer.queryFragment
+    settle(.success(completer.results))
   }
 
   /// "Not found" is an answer, not a failure: the city does not exist.
   func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
     if (error as NSError).domain == MKErrorDomain,
        (error as NSError).code == Int(MKError.Code.placemarkNotFound.rawValue) {
-      finish(.success([]))
+      answered = completer.queryFragment
+      settle(.success([]))
     } else {
-      finish(.failure(error))
+      answered = nil
+      settle(.failure(error))
     }
   }
 }
