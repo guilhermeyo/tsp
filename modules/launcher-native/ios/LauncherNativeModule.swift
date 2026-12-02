@@ -202,5 +202,35 @@ public class LauncherNativeModule: Module {
     Function("prefersMetric") { () -> Bool in
       Locale.current.measurementSystem != .us
     }
+
+    // The four below are the module's only `AsyncFunction`s, and the only
+    // ones that touch the network: WeatherKit and Apple Maps. Each returns a
+    // Promise in JS and runs off the JS thread. See docs/native-notes.md,
+    // "`Function` vs `AsyncFunction`". Every one of them answers in a JSON
+    // string, the same stringly typed boundary as the config.
+
+    /// Today's reading and the days ahead for the in-app preview, in Celsius,
+    /// with WeatherKit's raw condition names. Rejects on any failure; the
+    /// card says so.
+    AsyncFunction("fetchForecastJSON") { (latitude: Double, longitude: Double) async throws -> String in
+      try await WeatherForecast.fetchJSON(latitude: latitude, longitude: longitude)
+    }
+
+    /// The Apple Weather mark and legal link, from disk when fresh. Never
+    /// rejects: the fallback is the text mark and Apple's data-source page.
+    AsyncFunction("weatherAttributionJSON") { () async -> String in
+      await WeatherAttributionStore.loadJSON()
+    }
+
+    /// Candidate places for a typed name. Never rejects; a failure is a
+    /// `"failed"` status, so no-network and no-such-city stay different.
+    AsyncFunction("searchPlacesJSON") { (query: String) async -> String in
+      await CitySearch.shared.searchJSON(query)
+    }
+
+    /// Coordinates for one candidate a search returned, by its id.
+    AsyncFunction("resolvePlaceJSON") { (id: String) async -> String in
+      await CitySearch.shared.resolveJSON(id)
+    }
   }
 }

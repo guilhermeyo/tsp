@@ -2586,7 +2586,7 @@ SPEC CHECKSUMS:
   ExpoUI: 5fe3fc059ce726bc3ddabaef03a4aeada007bf32
   FBLazyVector: 3c3be9a019176b5699455f7f66c5444b78a411c6
   hermes-engine: c5dd12d31f55aba3ab62db24c609650a33f7f1a0
-  LauncherNative: ae7a246d20d6f0cea6a861ad367d9b0e01f39102
+  LauncherNative: 58f9e725343afb06a291ea7beb612bd1113599ac
   RCTDeprecation: bccb6545c26db881ecddfd83a3f9ea82aba1605f
   RCTRequired: b2f74764d596fc0051f00fee94b49bf41a6f7f5a
   RCTSwiftUI: c6d6a31b849b9dfa64c33b55dc91ac15dd55774c

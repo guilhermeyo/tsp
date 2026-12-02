@@ -25,6 +25,13 @@ jest.mock('./modules/launcher-native', () => ({
     preferredLanguage: jest.fn((): string => 'en-US'),
     prefersMetric: jest.fn((): boolean => true),
     readQuoteStatsJSON: jest.fn((): string | null => null),
+    // The network four. Each test that cares sets its own answer; by default
+    // nothing is reachable, which is the state a test must never mistake for
+    // success.
+    fetchForecastJSON: jest.fn((): Promise<string> => Promise.reject(new Error('offline'))),
+    weatherAttributionJSON: jest.fn((): Promise<string> => Promise.resolve('{}')),
+    searchPlacesJSON: jest.fn((): Promise<string> => Promise.resolve('{"status":"failed"}')),
+    resolvePlaceJSON: jest.fn((): Promise<string> => Promise.resolve('{"status":"failed"}')),
   },
 }));
 
