@@ -7,11 +7,13 @@ import WidgetKit
 /// without completing leaves the system showing its archived snapshot with no
 /// timer to replace it, which the user reads as "the widget is broken".
 struct WeatherProvider: TimelineProvider {
-    /// WidgetKit grants roughly 40-70 provider wake-ups a day. 45 minutes asks
-    /// for 32, which fits with headroom; 15 minutes asks for 96, gets
-    /// throttled, and produces unpredictable multi-hour gaps — worse refresh
-    /// than asking for less.
-    private static let refreshInterval: TimeInterval = 45 * 60
+    /// Hourly: 24 wake-ups a day, well inside the 40-70 WidgetKit grants (15
+    /// minutes asks for 96, gets throttled, and produces unpredictable
+    /// multi-hour gaps). Each one that fetches is one WeatherKit call, and the
+    /// membership includes 500,000 a month across every user, so this number
+    /// is also the price of the widget: about 720 calls per placed widget per
+    /// month. docs/app-store.md has the arithmetic.
+    private static let refreshInterval: TimeInterval = 60 * 60
 
     /// Never touches disk or network, by contract: `placeholder` is called on
     /// the render path while the system is deciding what to draw, and it has to
@@ -42,30 +44,18 @@ struct WeatherProvider: TimelineProvider {
         let cached = WeatherStore.load()
         let now = Date()
 
-        // `place` answers ONE question -- "weather is on AND a city was
-        // picked" -- so a nil has two very different causes and they must not
-        // share a fallback. Falling back on both is what made the OFF switch
-        // show a São Paulo forecast: the user turns the widget off and it
-        // starts claiming a city they have never been to, and keeps fetching.
-        //
-        // Not picked yet, or a build without the App Group entitlement where
-        // this extension cannot read the app's config at all: fall back to a
-        // real place, because a real forecast for an obviously-wrong city beats
-        // an empty box -- the same bargain `BundledDefaults` makes for the
-        // launcher. An unreadable suite decodes `enabled` as true, so that case
-        // still lands here.
-        //
-        // Turned off on purpose: honour it. Render the empty state and issue
-        // no request.
-        guard config.weather.enabled else {
+        // Off, or no city picked yet: the empty label, and no request. There
+        // is no stand-in city. A forecast for a place the user never chose
+        // reads as theirs, and the label already says what to do. A build
+        // whose App Group does not share reads no config and lands here too.
+        guard let place = config.weather.place else {
             completion(timeline(config: config, snapshot: nil, now: now))
             return
         }
-        let place = config.weather.place ?? WeatherSettings.fallbackPlace
 
-        // The freshness gate. `ConfigStore.save` calls `reloadAllTimelines()`
-        // on every config write in the app, which now also wakes this provider;
-        // without this check, changing a font would fire a weather request.
+        // The freshness gate. The app reloads every timeline on every config
+        // write, and on every relay; without this check, changing a font
+        // would spend a WeatherKit call.
         if let cached, cached.isFresh,
            cached.covers(latitude: place.latitude, longitude: place.longitude) {
             completion(timeline(config: config, snapshot: cached, now: now))
@@ -73,17 +63,17 @@ struct WeatherProvider: TimelineProvider {
         }
 
         Task {
-            let fetched = try? await WeatherService.fetch(
+            let fetched = try? await WeatherFetcher.fetch(
                 latitude: place.latitude,
                 longitude: place.longitude,
                 placeName: place.name)
 
             if let fetched { WeatherStore.save(fetched) }
 
-            // `?? cached` even when the cache is for the OLD city. A forecast
-            // for the city the user just left is closer to useful than nothing,
-            // it is visibly labelled by its own weekdays, and the next refresh
-            // replaces it.
+            // `?? cached` on every failure: offline, timed out, or WeatherKit
+            // refusing the call. Even when the cache is for the OLD city: a
+            // forecast for the city the user just left is closer to useful
+            // than nothing, and the next refresh replaces it.
             completion(timeline(config: config, snapshot: fetched ?? cached, now: now))
         }
     }

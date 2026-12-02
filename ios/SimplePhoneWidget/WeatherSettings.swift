@@ -28,14 +28,16 @@ struct WeatherSettings: Codable, Equatable {
     /// together; a lone latitude is not a location.
     var latitude: Double?
     var longitude: Double?
-    /// The label the user chose in the app, shown verbatim. Not localized here:
-    /// the geocoding request in the app already asked for it in their language.
+    /// The label the user chose in the app, kept verbatim. Not localized here:
+    /// Apple's city search already returned it in the phone's language.
     var placeName: String
     var unit: TemperatureUnit
 
-    /// Deliberately has NO city. A forecast for a place the user never chose is
-    /// worse than a widget that says it needs configuring, and the app seeds a
-    /// real place the moment they pick one.
+    /// Deliberately has NO city, and nothing anywhere supplies one. A forecast
+    /// for a place the user never chose is worse than a widget that says it
+    /// needs configuring, and the widget says so until they pick a city in the
+    /// app. That includes a build whose App Group does not share: the widget
+    /// then reads no config, and asks for a city rather than guessing one.
     static let `default` = WeatherSettings(
         enabled: true,
         latitude: nil,
@@ -43,21 +45,6 @@ struct WeatherSettings: Codable, Equatable {
         placeName: "",
         unit: .celsius
     )
-
-    /// The compiled-in city, and the ONLY place a hardcoded location is
-    /// acceptable.
-    ///
-    /// This plays exactly the role `BundledDefaults.apps` plays for the
-    /// launcher: if the App Group entitlement is missing from the build or the
-    /// profile is stale, this extension reads its own empty sandbox and can
-    /// never see what the user configured. Rendering a real forecast for a real
-    /// place is a better failure than rendering an empty box forever, and it is
-    /// immediately obvious that it is not their city.
-    ///
-    /// A tuple rather than a `WeatherSettings`, so it is impossible to
-    /// accidentally treat it as a stored configuration and write it back.
-    static let fallbackPlace: (latitude: Double, longitude: Double, name: String) =
-        (latitude: -23.5475, longitude: -46.6361, name: "São Paulo")
 
     init(
         enabled: Bool = true,

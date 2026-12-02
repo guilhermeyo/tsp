@@ -1,16 +1,19 @@
 import Foundation
 
-/// A WMO 4677 weather code, reduced to the handful of shapes SF Symbols can draw.
+/// A WeatherKit condition, reduced to the handful of shapes SF Symbols can draw.
 ///
-/// Open-Meteo returns ~28 distinct codes. Rendered at ~22pt in a column about
-/// 65pt wide, most of those distinctions are invisible: "light drizzle" and
-/// "moderate drizzle" are the same glyph. So the codes collapse into buckets
-/// here, once, and nothing downstream ever sees an integer again.
+/// WeatherKit reports 34 conditions. Rendered at ~22pt in a column about 65pt
+/// wide, most of those distinctions are invisible: "isolated thunderstorms"
+/// and "strong storms" are the same glyph. So the conditions collapse into
+/// buckets here, once, and nothing downstream ever sees WeatherKit's names.
 ///
 /// Stored by raw value in the cache, so the case names are part of the on-disk
 /// format — renaming one silently invalidates every cached snapshot (see
 /// `init(from:)`, which makes that cost a default icon rather than a decode
 /// failure).
+///
+/// Foundation only, like the relay's rule files: `./scripts/test-weather`
+/// compiles this file on the Mac without WidgetKit or WeatherKit.
 enum WeatherCondition: String, Codable {
     case clear
     case partlyCloudy
@@ -26,24 +29,35 @@ enum WeatherCondition: String, Codable {
     case thunderstorm
     case thunderstormHail
 
-    /// The bucketing table. Anything unlisted becomes `.cloudy`, which is the
-    /// least wrong thing to draw when we do not know: it claims nothing about
-    /// precipitation and it is never alarming.
-    init(wmoCode code: Int) {
-        switch code {
-        case 0: self = .clear
-        case 1, 2: self = .partlyCloudy
-        case 3: self = .cloudy
-        case 45, 48: self = .fog
-        case 51, 53, 55: self = .drizzle
-        case 56, 57, 66, 67: self = .sleet
-        case 61, 63: self = .rain
-        case 65, 82: self = .heavyRain
-        case 80, 81: self = .rainShowers
-        case 71, 73, 75, 85, 86: self = .snow
-        case 77: self = .snowGrains
-        case 95: self = .thunderstorm
-        case 96, 99: self = .thunderstormHail
+    /// The bucketing table, keyed by WeatherKit's `WeatherCondition.rawValue`,
+    /// which is the case name verbatim ("mostlyClear").
+    ///
+    /// A string and not WeatherKit's enum, so this file needs no WeatherKit and
+    /// the table can be read by the tests. TWIN TABLE: `WEATHERKIT_BUCKETS` in
+    /// src/domain/forecast.ts maps the same 34 names for the in-app preview,
+    /// and src/domain/__tests__/forecast.test.ts holds the two to each other.
+    /// Keep one condition per line pattern below, `case "a", "b": self = .x`,
+    /// because that test reads it with a regex.
+    ///
+    /// Anything unlisted, including a condition a future WeatherKit adds,
+    /// becomes `.cloudy`: it claims nothing about precipitation and it is never
+    /// alarming. Conditions that say nothing about the sky (wind, cold) land
+    /// there on purpose.
+    init(weatherKit name: String) {
+        switch name {
+        case "clear", "mostlyClear", "hot": self = .clear
+        case "partlyCloudy": self = .partlyCloudy
+        case "mostlyCloudy", "cloudy", "breezy", "windy", "frigid": self = .cloudy
+        case "foggy", "haze", "smoky", "blowingDust": self = .fog
+        case "drizzle": self = .drizzle
+        case "freezingDrizzle", "freezingRain", "sleet", "wintryMix": self = .sleet
+        case "rain": self = .rain
+        case "heavyRain", "tropicalStorm", "hurricane": self = .heavyRain
+        case "sunShowers": self = .rainShowers
+        case "snow", "heavySnow", "blizzard", "blowingSnow": self = .snow
+        case "flurries", "sunFlurries": self = .snowGrains
+        case "isolatedThunderstorms", "scatteredThunderstorms", "thunderstorms", "strongStorms": self = .thunderstorm
+        case "hail": self = .thunderstormHail
         default: self = .cloudy
         }
     }
@@ -58,6 +72,8 @@ enum WeatherCondition: String, Codable {
     /// All of these names predate iOS 15, so no `@available` check is needed.
     /// An unknown symbol name does not crash — it draws a "?" box — which is
     /// the other reason to keep the list to old, boring glyphs.
+    ///
+    /// TWIN: `SYMBOLS` in src/domain/forecast.ts, checked by the same test.
     var symbolName: String {
         switch self {
         case .clear: return "sun.max"

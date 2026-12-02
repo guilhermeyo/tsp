@@ -72,7 +72,8 @@ enum Relay {
     // available. WidgetKit's daily budget is only charged for reloads requested
     // while the app is in the BACKGROUND, and a relay means the user just
     // tapped a widget, so the app is foregrounded right now. Every launcher tap
-    // therefore nudges the forecast along at no cost to the 45-minute schedule.
+    // therefore nudges the forecast along at no cost to the hourly schedule,
+    // and at no WeatherKit call while the cache is still fresh.
     //
     // The kind string is spelled out because `DeepLink` lives in the widget
     // target and is not compiled into the app. It must match

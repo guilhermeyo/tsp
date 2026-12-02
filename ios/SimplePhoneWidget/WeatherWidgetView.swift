@@ -37,21 +37,51 @@ struct WeatherWidgetView: View {
         // construct and this one is identical for all five columns.
         let formatter = Self.weekdayFormatter(language: entry.language, timeZone: snapshot.timeZone)
 
-        return HStack(alignment: .top, spacing: 0) {
-            ForEach(days.indices, id: \.self) { index in
-                column(
-                    day: days[index],
-                    isToday: index == 0,
-                    snapshot: snapshot,
-                    metrics: metrics,
-                    formatter: formatter)
+        return VStack(spacing: 4) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(days.indices, id: \.self) { index in
+                    column(
+                        day: days[index],
+                        isToday: index == 0,
+                        snapshot: snapshot,
+                        metrics: metrics,
+                        formatter: formatter)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            attribution
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // `contentMarginsDisabled()` means the system adds none, so these are
-        // the widget's only margins.
+        // the widget's only margins. Less at the bottom, where the mark sits.
         .padding(.horizontal, 8)
-        .padding(.vertical, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+    }
+
+    /// The Apple Weather mark, which WeatherKit's terms require wherever its
+    /// data is shown, the widget included. A review has rejected an app that
+    /// carried it only on a credits screen.
+    ///
+    /// The text form, not the downloaded image: it takes the theme's colour on
+    /// either background with no asset to cache, and the Apple logo is the
+    /// system font's U+F8FF, so it renders only on Apple platforms, which is
+    /// the only place this runs. Never translated: it is a trademark.
+    ///
+    /// The legal link the terms ask for beside it cannot live here, because a
+    /// widget cannot open a web page, only its app. The whole widget opens the
+    /// Weather screen, which carries the link under its own mark.
+    ///
+    /// 10pt and one line, sized against the smallest medium widget iOS 17 runs
+    /// on (the SE's, 148pt tall): the extra-large strip plus this line is 141.
+    private var attribution: some View {
+        // `verbatim`, so the build does not extract a trademark into the
+        // string catalog as something to translate.
+        Text(verbatim: "\u{F8FF} Weather")
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(theme.textColor.opacity(0.45))
+            .lineLimit(1)
+            .accessibilityLabel(Text(verbatim: "Apple Weather"))
     }
 
     private func column(
